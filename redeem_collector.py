@@ -5,7 +5,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -16,9 +16,14 @@ CODE_RE = re.compile(r"(?:gift\s*code|redeem\s*code|redemption\s*code|리딤\s*�
 REWARD_RE = re.compile(r"(?:rewards?|보상(?:\s*목록)?|선물\s*목록)[ \t]*[:：]?[ \t]*([^\n]*)", re.I)
 DEADLINE_RE = re.compile(r"(?:redemption\s*deadline|expiration|expires?|교환\s*마감|사용\s*기한|사용\s*기간|만료(?:일|일시)?)\s*[:：]\s*([^\n]+)", re.I)
 STAMP_RE = re.compile(r"<t:(\d{10}):[a-zA-Z]>")
+VALID_UNTIL_RE = re.compile(r"\bcode\s+valid\s+until\b[ \t]*[:：]?[ \t]*([^\n]+)", re.I)
 KOREAN_DATE_RE = re.compile(r"(20\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*(\d{1,2}):(\d{2})")
 US_DATE_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{2,4})\s*,?\s*(\d{1,2}):(\d{2})")
-EN_DATE_RE = re.compile(r"(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(20\d{2})\s+(?:at\s+)?(\d{1,2}):(\d{2})", re.I)
+EN_DATE_RE = re.compile(r"(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(20\d{2}),?\s+(?:at\s+)?(\d{1,2}):(\d{2})", re.I)
+EN_TIME_SUFFIX_RE = re.compile(
+    r"[ \t]*(?:(AM|PM)\b[ \t]*)?(?:\(?UTC\s*([+-])(\d{1,2})(?::?(\d{2}))?\b\)?)?",
+    re.I,
+)
 MONTHS = {name.lower(): i for i, name in enumerate(("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"), 1)}
 TRANSLATIONS = (
     ("Mermaid Fish Attractor", "인어 집어기"),
@@ -70,6 +75,7 @@ def parse_expiry(value):
     stamp = STAMP_RE.search(value)
     if stamp:
         return datetime.fromtimestamp(int(stamp.group(1)), timezone.utc).isoformat()
+    local_timezone = KST
     match = KOREAN_DATE_RE.search(value)
     if match:
         year, month, day, hour, minute = map(int, match.groups())
@@ -86,9 +92,20 @@ def parse_expiry(value):
             month_name, day, year, hour, minute = match.groups()
             month = MONTHS[month_name.lower()]
             year, day, hour, minute = map(int, (year, day, hour, minute))
+            period, sign, offset_hour, offset_minute = EN_TIME_SUFFIX_RE.match(value, match.end()).groups()
+            if period:
+                if not 1 <= hour <= 12:
+                    return None
+                hour = hour % 12 + (12 if period.upper() == "PM" else 0)
+            if sign:
+                hours, minutes = int(offset_hour), int(offset_minute or 0)
+                if hours > 23 or minutes > 59:
+                    return None
+                offset = timedelta(hours=hours, minutes=minutes)
+                local_timezone = timezone(-offset if sign == "-" else offset)
     try:
         # Official examples use Korean local time, including Discord's rendered dates.
-        return datetime(year, month, day, hour, minute, tzinfo=KST).astimezone(timezone.utc).isoformat()
+        return datetime(year, month, day, hour, minute, tzinfo=local_timezone).astimezone(timezone.utc).isoformat()
     except ValueError:
         return None
 
@@ -133,7 +150,7 @@ def parse(message):
     code = match.group(1)
     if code.lower() in {"coming", "soon", "later", "check", "today", "update", "please"}:
         return None
-    deadline = DEADLINE_RE.search(body)
+    deadline = DEADLINE_RE.search(body) or VALID_UNTIL_RE.search(body)
     return {
         "code": code,
         "rewards": extract_rewards(body),

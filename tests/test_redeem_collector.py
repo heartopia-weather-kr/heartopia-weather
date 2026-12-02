@@ -43,5 +43,29 @@ class RedeemParserTests(unittest.TestCase):
     def test_unrecognized_deadline_not_invented(self):
         self.assertIsNone(parse_expiry("soon"))
 
+
+    def test_code_valid_until_converts_explicit_offset_and_merges(self):
+        post = self.message(
+            "Save the Date December 5, 2026, at 06:30 AM (UTC-5).\n"
+            "Gift Code: BESTWISH26\n"
+            "Code valid until January 3, 2027, at 4:59 PM (UTC-5)."
+        )
+        item = parse(post)
+        self.assertEqual(item["expiresAt"], "2027-01-03T21:59:00+00:00")
+        previous = parse(self.message("Gift Code: BESTWISH26"))
+        self.assertEqual(merge_items(previous, item)["expiresAt"], item["expiresAt"])
+
+    def test_event_date_is_not_an_expiry(self):
+        item = parse(self.message(
+            "Gift Code: BESTWISH26\nSave the Date December 5, 2026, at 06:30 AM (UTC-5)."
+        ))
+        self.assertIsNone(item["expiresAt"])
+
+    def test_explicit_positive_offset_and_midnight(self):
+        self.assertEqual(
+            parse_expiry("January 4, 2027, at 12:15 AM (UTC+05:30)"),
+            "2027-01-03T18:45:00+00:00",
+        )
+
 if __name__ == "__main__":
     unittest.main()
