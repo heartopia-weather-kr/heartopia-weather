@@ -14,10 +14,8 @@
 .calendar-toolbar {
   display: flex;
   align-items: center;
-  position: relative;
   justify-content: center;
   gap: clamp(4px, 1.6vw, 12px);
-  padding-inline: 32px;
 }
 
 .calendar-toolbar button:not(.weather-copy-button),
@@ -81,7 +79,7 @@
 }
 
 .calendar-slot .weather-icon { display: block; width: 100%; height: 100%; max-width: 26px; min-height: 0; }
-.calendar-slot .unknown-icon { font-size: 12px; line-height: 1; color: var(--muted); }
+.calendar-unknown { font-size: 12px; line-height: 1; color: var(--muted); }
 
 .calendar-choices {
   display: grid;
@@ -92,13 +90,6 @@
 
 .calendar-choice { min-height: 42px; }
 
-#calendar-today {
-  position: absolute;
-  inset-inline-end: 0;
-  min-width: 28px;
-  font-size: 17px;
-  line-height: 1;
-}
 .calendar-date {
   display: flex;
   gap: 1px;
@@ -115,8 +106,4 @@
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-
-@media (max-width: 420px) {
-  .calendar-toolbar { padding-inline-start: 0; }
 }

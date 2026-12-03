@@ -48,11 +48,12 @@
           const representative = block?.find(core.special)
             || block?.find(row => /rain|snow|shower/i.test(row.weather))
             || block?.[0];
-          const name = representative ? core.name(representative) : '?';
+          const known = representative && representative.weather !== 'Unknown';
+          const name = known ? core.name(representative) : '?';
           const slot = node('span', 'calendar-slot');
           slot.title = label + ' ' + name;
           slot.setAttribute('aria-hidden', 'true');
-          slot.append(representative ? icon(representative) : node('span', 'unknown-icon', '?'));
+          slot.append(known ? icon(representative) : node('span', 'calendar-unknown', '?'));
           slots.append(slot);
           return slot.title;
         });
@@ -138,11 +139,6 @@
     });
     prev.addEventListener('click', () => navigate(-1));
     next.addEventListener('click', () => navigate(1));
-    get('calendar-today').addEventListener('click', () => {
-      [year, month] = today.split('-').map(Number);
-      mode = 'days';
-      render();
-    });
     render();
 
     return {
