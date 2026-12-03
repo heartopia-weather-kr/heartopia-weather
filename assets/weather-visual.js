@@ -38,23 +38,30 @@
   }
   function monthlyShareText(annual, year, month) {
     const prefix = year + '-' + String(month).padStart(2, '0') + '-';
+    const periods = ['새벽', '오전', '오후', '밤'];
     const lines = [];
     let hasForecast = false;
     const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
     for (let day = 1; day <= count; day++) {
       const date = prefix + String(day).padStart(2, '0');
-      const labels = new Set();
-      for (const row of annual?.days[date]?.weather ?? []) {
+      const firstPeriods = new Map();
+      const rows = annual?.days[date]?.weather ?? [];
+      for (const [hour, row] of rows.entries()) {
         if (row.weather === 'Unknown') continue;
         hasForecast = true;
         const kind = normalize(row.weather);
+        let label;
         if (/^(sunshower|(?:light |moderate |heavy |moon )?rain)$/.test(kind)) {
-          labels.add('비');
+          label = '비';
         } else if (root.WeatherCore.special(row)) {
-          labels.add(/^aurora(?: [123])?$/.test(kind) ? '오로라' : root.WeatherCore.name(row));
+          label = /^aurora(?: [123])?$/.test(kind) ? '오로라' : root.WeatherCore.name(row);
         }
+        if (label && !firstPeriods.has(label)) firstPeriods.set(label, periods[Math.floor(hour / 6)]);
       }
-      if (labels.size) lines.push(month + '월 ' + day + '일 · ' + [...labels].join(', '));
+      if (firstPeriods.size) {
+        const summary = Array.from(firstPeriods, ([label, period]) => '〔' + period + '〕' + label);
+        lines.push(month + '월 ' + day + '일  |  ' + summary.join('  ·  '));
+      }
     }
     if (!hasForecast) return {text:'', message:'예보 없음'};
     if (!lines.length) return {text:'', message:'비·특수 날씨 없음'};
