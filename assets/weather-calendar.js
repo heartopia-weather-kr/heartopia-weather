@@ -14,6 +14,7 @@
     const prev = get('calendar-prev');
     const next = get('calendar-next');
     const copy = get('calendar-copy');
+    const copyLabel = get('calendar-copy-text');
     let copyTimer;
     let annual;
     let today = core.kst().date;
@@ -119,11 +120,11 @@
       try {
         const {text, message} = summaryText(annual, year, month);
         if (text) await writeClipboard(text);
-        copy.textContent = message || '복사 완료 ✓';
+        copyLabel.textContent = message || '복사 완료 ✓';
       } catch {
-        copy.textContent = '복사 실패';
+        copyLabel.textContent = '복사 실패';
       }
-      copyTimer = setTimeout(() => { copy.textContent = '요약 복사'; }, 2000);
+      copyTimer = setTimeout(() => { copyLabel.textContent = '복사'; }, 2000);
     });
 
     yearButton.addEventListener('click', () => {

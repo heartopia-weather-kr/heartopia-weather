@@ -11,18 +11,14 @@
   padding: clamp(7px, 1.2vw, 14px);
 }
 
-.calendar-title-row { margin-bottom: 8px; }
-
-.calendar-toolbar,
-.calendar-title-row {
+.calendar-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
 }
 
-.calendar-toolbar button,
-.calendar-title-row button,
+.calendar-toolbar button:not(.weather-copy-button),
 .calendar-choice {
   min-height: 34px;
   border: 1px solid var(--line);
@@ -35,8 +31,9 @@
   cursor: pointer;
 }
 
-.calendar-toolbar > button { min-width: 34px; font-size: 22px; line-height: 1; }
-.calendar-heading { display: flex; gap: 4px; }
+.calendar-toolbar > button { min-width: 28px; padding-inline: 4px; font-size: 20px; line-height: 1; }
+.calendar-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; min-width: 0; }
+.calendar-heading .weather-copy-button { flex: 0 0 auto; }
 .calendar-toolbar button[aria-expanded="true"],
 .calendar-choice[aria-current] { color: var(--purple); background: var(--soft); }
 .calendar-panel button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
@@ -94,23 +91,23 @@
 .calendar-choice { min-height: 42px; }
 
 #calendar-today {
-  margin-inline-start: auto;
-  min-width: 42px;
-  font-size: 24px;
+  min-width: 28px;
+  font-size: 17px;
   line-height: 1;
 }
-.calendar-heading {
+.calendar-date {
+  display: flex;
   gap: 1px;
   align-items: baseline;
   white-space: nowrap;
 }
-.calendar-heading button {
+.calendar-toolbar .calendar-date button {
   border: 0;
   background: transparent;
-  font-size: clamp(16px, 3.9vw, 22px);
+  font-size: clamp(17px, 4.4vw, 24px);
   padding-inline: 4px;
 }
-.calendar-heading button[aria-expanded="true"] {
+.calendar-date button[aria-expanded="true"] {
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 4px;
