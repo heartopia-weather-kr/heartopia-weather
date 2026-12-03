@@ -234,6 +234,7 @@
     $('calculator-date').replaceChildren();state.data.days.forEach((day,i)=>{const option=el('option','',day.dateLabel);option.value=i;$('calculator-date').append(option);});
     const index=state.data.days.findIndex(day=>selected?day.dateLabel===selected:day.startDate===C.kst().gameDate);$('calculator-date').value=Math.max(0,index);$('calculator-run').disabled=false;
   }
+  const calendar=window.WeatherCalendar.create({core:C,icon});
   let annualForecast;
   let forecastText;
   let lastGameDate;
@@ -249,6 +250,7 @@
     syncClockPeriod();
     populateCalculator();renderToday();renderWeek();renderSelected();renderClock();renderBasisDate();
     if(dateChanged)$('calculator-result').replaceChildren();
+    calendar.update(annualForecast,gameDate);
   }
   async function loadWeather(){
     if(state.loading)return;state.loading=true;
@@ -259,8 +261,8 @@
       if(text!==forecastText){
         const annual=C.validateAnnual(JSON.parse(text)),gameDate=C.kst().gameDate;
         const data=C.annualWindow(annual,gameDate);
-        renderForecastWindow(gameDate,data);
         annualForecast=annual;
+        renderForecastWindow(gameDate,data);
         forecastText=text;
       }
       $('load-error').hidden=true;
