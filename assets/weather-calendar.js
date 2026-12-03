@@ -6,13 +6,15 @@
   const pad = number => String(number).padStart(2, '0');
   const shiftMonth = (year, month, offset) => new Date(Date.UTC(year, month - 1 + offset, 1));
 
-  function create({core, icon}) {
+  function create({core, icon, writeClipboard, summaryText}) {
     const get = id => document.getElementById(id);
     const view = get('calendar-view');
     const yearButton = get('calendar-year');
     const monthButton = get('calendar-month');
     const prev = get('calendar-prev');
     const next = get('calendar-next');
+    const copy = get('calendar-copy');
+    let copyTimer;
     let annual;
     let today = core.kst().date;
     let [year, month] = today.split('-').map(Number);
@@ -97,6 +99,7 @@
       prev.setAttribute('aria-label', '이전 ' + unit);
       next.setAttribute('aria-label', '다음 ' + unit);
       get('calendar-period-key').hidden = mode !== 'days';
+      copy.hidden = mode !== 'days';
       if (mode === 'days') renderDays();
       else renderChoices();
     }
@@ -111,6 +114,18 @@
       }
       render();
     }
+
+    copy.addEventListener('click', async () => {
+      clearTimeout(copyTimer);
+      try {
+        const {text, message} = summaryText(annual, year, month);
+        if (text) await writeClipboard(text);
+        copy.textContent = message || '복사 완료 ✓';
+      } catch {
+        copy.textContent = '복사 실패';
+      }
+      copyTimer = setTimeout(() => { copy.textContent = '요약 복사'; }, 2000);
+    });
 
     yearButton.addEventListener('click', () => {
       firstYear = Math.floor(year / 12) * 12;

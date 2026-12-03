@@ -16,7 +16,10 @@
 <section class="card clock-card" aria-labelledby="clock-title"><div class="section-heading"><div class="clock-heading-label"><h2 id="clock-title"><span class="heading-icon">◴</span> 오늘의 시간별 날씨</h2><button id="weather-copy" class="weather-copy-button" type="button" aria-label="오늘 날씨 변경 시간 복사" aria-live="polite"><span aria-hidden="true">⧉</span> <span id="weather-copy-text">복사</span></button></div><div class="segmented" aria-label="날씨 시계 시간대"><button id="clock-am" aria-pressed="true">오전</button><button id="clock-pm" aria-pressed="false">오후</button></div></div><div id="weather-clock" class="weather-clock"><div class="clock-ring"></div><svg id="clock-orbit" class="clock-orbit" viewBox="0 0 100 100" aria-hidden="true"></svg><div id="clock-center" class="clock-center">예보 대기 중</div><div id="clock-hours"></div></div></section>
 <section class="card upcoming weather-calendar" aria-labelledby="weather-calendar-title">
   <div class="calendar-panel">
-    <h2 id="weather-calendar-title">날씨 달력</h2>
+    <div class="calendar-title-row">
+      <h2 id="weather-calendar-title">날씨 달력</h2>
+      <button id="calendar-copy" type="button" aria-live="polite">요약 복사</button>
+    </div>
     <div class="calendar-toolbar">
       <button id="calendar-prev" type="button" aria-label="이전 달">‹</button>
       <div class="calendar-heading">

@@ -11,9 +11,11 @@
   padding: clamp(7px, 1.2vw, 14px);
 }
 
-.calendar-panel h2 { margin: 0 0 8px; }
+.calendar-panel h2 { margin: 0; }
+.calendar-title-row { margin-bottom: 8px; }
 
 .calendar-toolbar,
+.calendar-title-row,
 .calendar-footer {
   display: flex;
   align-items: center;
@@ -22,6 +24,7 @@
 }
 
 .calendar-toolbar button,
+.calendar-title-row button,
 .calendar-footer button,
 .calendar-choice {
   min-height: 34px;

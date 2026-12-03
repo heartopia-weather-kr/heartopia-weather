@@ -68,6 +68,19 @@
     const change=el('span','current-change'+(known?(next.changed?' is-changed':' is-unchanged'):''),next?(known?(next.changed?'⭕ 변경':'❌ 유지'):'? 확인 불가'):'다음 예보 없음');change.id='current-change';transition.append(change);container.append(transition);
     if(next)container.append(forecast(next,next.time));
   }
+  async function writeWeatherClipboard(content){
+    if(navigator.clipboard && typeof navigator.clipboard.writeText==='function'){
+      await navigator.clipboard.writeText(content);
+    }else{
+      const field=document.createElement('textarea');
+      field.value=content;field.readOnly=true;field.setAttribute('aria-hidden','true');
+      field.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.append(field);field.focus();field.select();
+      let copied=false;
+      try{copied=document.execCommand('copy');}finally{field.remove();}
+      if(!copied)throw new Error('클립보드 복사 실패');
+    }
+  }
   let copyResetTimer;
   async function copyWeather(){
     const button=$('weather-copy'),label=$('weather-copy-text');
@@ -76,17 +89,7 @@
       const day=currentDay();
       if(!day)throw new Error('현재 게임 날짜의 예보가 없습니다.');
       const content=window.WeatherVisual.shareText(day);
-      if(navigator.clipboard && typeof navigator.clipboard.writeText==='function'){
-        await navigator.clipboard.writeText(content);
-      }else{
-        const field=document.createElement('textarea');
-        field.value=content;field.readOnly=true;field.setAttribute('aria-hidden','true');
-        field.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';
-        document.body.append(field);field.focus();field.select();
-        let copied=false;
-        try{copied=document.execCommand('copy');}finally{field.remove();}
-        if(!copied)throw new Error('클립보드 복사 실패');
-      }
+      await writeWeatherClipboard(content);
       label.textContent='복사 완료 ✓';
     }catch(error){
       label.textContent='복사 실패';
@@ -234,7 +237,7 @@
     $('calculator-date').replaceChildren();state.data.days.forEach((day,i)=>{const option=el('option','',day.dateLabel);option.value=i;$('calculator-date').append(option);});
     const index=state.data.days.findIndex(day=>selected?day.dateLabel===selected:day.startDate===C.kst().gameDate);$('calculator-date').value=Math.max(0,index);$('calculator-run').disabled=false;
   }
-  const calendar=window.WeatherCalendar.create({core:C,icon});
+  const calendar=window.WeatherCalendar.create({core:C,icon,writeClipboard:writeWeatherClipboard,summaryText:window.WeatherVisual.monthlyShareText});
   let annualForecast;
   let forecastText;
   let lastGameDate;
