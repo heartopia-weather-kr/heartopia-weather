@@ -98,7 +98,6 @@
       const unit = {days:'달', months:'해', years:'12년'}[mode];
       prev.setAttribute('aria-label', '이전 ' + unit);
       next.setAttribute('aria-label', '다음 ' + unit);
-      get('calendar-period-key').hidden = mode !== 'days';
       copy.hidden = mode !== 'days';
       if (mode === 'days') renderDays();
       else renderChoices();
