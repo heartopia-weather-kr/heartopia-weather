@@ -2,7 +2,7 @@
 import argparse
 import json
 import re
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -18,13 +18,11 @@ def forecast_days():
         if re.fullmatch(r"weather-[0-9]{4}", path.stem)
     }
     days = {}
-    for year in tables:
-        day, end = date(year, 1, 1), date(year + 1, 1, 1)
-        while day < end:
-            forecast = weather.build_day(day, tables, include_ids=True)
+    for table in tables.values():
+        for key in sorted(table):
+            forecast = weather.build_day(date.fromisoformat(key), tables, include_ids=True)
             del forecast["periods"]
-            days[day.isoformat()] = forecast
-            day += timedelta(days=1)
+            days[key] = forecast
     return days
 
 

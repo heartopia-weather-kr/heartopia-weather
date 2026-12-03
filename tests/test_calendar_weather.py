@@ -27,7 +27,9 @@ class CalendarWeatherTests(unittest.TestCase):
                          weather.weather_name(weather.load_year(2026)["2026-03-01"][0], 0))
 
     def test_year_boundary_never_borrows_2026(self):
-        data = weather.build(now(2026, 12, 31))
+        original_load_year = weather.load_year
+        with patch.object(weather, "load_year", side_effect=lambda year: {} if year == 2027 else original_load_year(year)):
+            data = weather.build(now(2026, 12, 31))
         self.assertEqual(data["days"][1]["startDate"], "2027-01-01")
         self.assertEqual(data["days"][1]["weather"][0]["name"], "?")
         self.assertIsNone(data["days"][1]["changeRate"])
