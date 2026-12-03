@@ -14,8 +14,10 @@
 .calendar-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  position: relative;
+  justify-content: center;
+  gap: clamp(4px, 1.6vw, 12px);
+  padding-inline: 32px;
 }
 
 .calendar-toolbar button:not(.weather-copy-button),
@@ -91,6 +93,8 @@
 .calendar-choice { min-height: 42px; }
 
 #calendar-today {
+  position: absolute;
+  inset-inline-end: 0;
   min-width: 28px;
   font-size: 17px;
   line-height: 1;
@@ -111,4 +115,8 @@
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+@media (max-width: 420px) {
+  .calendar-toolbar { padding-inline-start: 0; }
 }
