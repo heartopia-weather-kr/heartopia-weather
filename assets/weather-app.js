@@ -106,7 +106,14 @@
       shown++;
       const representative=day.weather.find(C.special)||day.weather.find(row=>/rain|snow|shower/i.test(row.weather))||day.weather[6]||day.weather[0];
       const button=el('button','day-card'+(day.weather.some(C.special)?' special':'')+(day.startDate===C.kst().gameDate?' selected':''));button.type='button';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','forecast-dialog');button.setAttribute('aria-label',dateLabel(day.startDate)+' 상세 예보 보기');
-      button.append(el('strong','day-date',dateLabel(day.startDate)),icon(representative),el('strong','day-weather',C.name(representative)));
+      const dateHeading=el('strong','day-date');
+      const desktopDate=el('span','day-date-desktop',dateLabel(day.startDate));
+      const [, month, date]=day.startDate.split('-').map(Number);
+      const weekday='일월화수목금토'[new Date(day.startDate+'T00:00:00Z').getUTCDay()];
+      const mobileDate=el('span','day-date-mobile');
+      mobileDate.append(el('span','',month+'/'+date),el('span','',weekday));
+      dateHeading.append(desktopDate,mobileDate);
+      button.append(dateHeading,icon(representative),el('strong','day-weather',C.name(representative)));
       button.title='특수 날씨 우선 · 없으면 당일 강수 우선 · 없으면 06시 예보';button.addEventListener('click',()=>{selectDay(index);openModal('forecast-dialog',button);});$('week-days').append(button);
     });
   }

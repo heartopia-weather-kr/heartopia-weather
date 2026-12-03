@@ -4,12 +4,16 @@
   const button = document.getElementById('redeem-open');
   const dialog = document.getElementById('redeem-dialog');
   const list = document.getElementById('redeem-active');
+  const usedList = document.getElementById('redeem-used');
+  const usedToggle = document.getElementById('redeem-used-toggle');
   const expired = document.getElementById('redeem-expired');
   const expiredToggle = document.getElementById('redeem-expired-toggle');
   const dot = document.getElementById('redeem-dot');
   const message = document.getElementById('redeem-message');
   if (!button || !dialog) return;
   const storageKey = 'heartopia-redeem-seen-v1';
+  const usedStorageKey = 'heartopia-redeem-used-v1';
+  let used;
   let codes = [], seen = new Set(), newOnOpen = new Set(), loaded = false;
   const copiedUntil = new Map();
   let automaticCache = [], manualCache = [];
@@ -28,13 +32,21 @@
     if (until >= 3600000) return '만료 임박 · ' + Math.floor(until / 3600000) + '시간 ' + Math.floor(until % 3600000 / 60000) + '분 남음';
     return '만료 임박 · ' + Math.floor(until / 60000) + '분 ' + Math.floor(until % 60000 / 1000) + '초 남음';
   };
-  try {
-    const stored = JSON.parse(localStorage.getItem(storageKey) || '[]');
-    if (Array.isArray(stored)) seen = new Set(stored.filter(x => typeof x === 'string'));
-  } catch { /* Private browsing still permits viewing codes. */ }
-  const save = () => { try { localStorage.setItem(storageKey, JSON.stringify([...seen])); } catch {} };
+  function loadCodes(key) {
+    try {
+      const stored = JSON.parse(localStorage.getItem(key) || '[]');
+      if (Array.isArray(stored)) return new Set(stored.filter(x => typeof x === 'string').map(normalized));
+    } catch { /* Storage can be unavailable in private browsing. */ }
+    return new Set();
+  }
+  function saveCodes(key, entries) {
+    try { localStorage.setItem(key, JSON.stringify([...entries])); } catch {}
+  }
+  seen = loadCodes(storageKey);
+  used = loadCodes(usedStorageKey);
+  const isUsed = item => used.has(normalized(item.code));
   const available = now => codes.filter(x => !isExpired(x, now));
-  const confirmedAvailable = now => available(now).filter(x => Number.isFinite(expiry(x)));
+  const confirmedAvailable = now => available(now).filter(x => !isUsed(x) && Number.isFinite(expiry(x)));
   const updateDot = () => {
     dot.hidden = !loaded || !confirmedAvailable(Date.now()).some(isUnseen);
     button.setAttribute('aria-label', dot.hidden ? '리딤코드 열기' : '새 리딤코드 있음, 리딤코드 열기');
@@ -47,10 +59,11 @@
   };
   const render = () => {
     const now = Date.now();
-    const active = available(now).sort((a,b) => Number(newOnOpen.has(normalized(b.code))) - Number(newOnOpen.has(normalized(a.code))) || (Date.parse(b.postedAt) || 0) - (Date.parse(a.postedAt) || 0));
+    const active = available(now).filter(item => !isUsed(item)).sort((a,b) => Number(newOnOpen.has(normalized(b.code))) - Number(newOnOpen.has(normalized(a.code))) || (Date.parse(b.postedAt) || 0) - (Date.parse(a.postedAt) || 0));
+    const completed = available(now).filter(isUsed).sort((a,b) => (Date.parse(b.postedAt) || 0) - (Date.parse(a.postedAt) || 0));
     const old = codes.filter(x => isExpired(x, now)).sort((a,b) => (Date.parse(b.postedAt) || 0) - (Date.parse(a.postedAt) || 0));
     lastExpiredSignature = codes.filter(x => isExpired(x,now)).map(x => normalized(x.code)).join('|');
-    list.replaceChildren(); expired.replaceChildren();
+    list.replaceChildren(); usedList.replaceChildren(); expired.replaceChildren();
     const build = (item, target, isNew) => {
       const card = node('article','redeem-code');
       const head = node('div','redeem-code-head');
@@ -70,16 +83,37 @@
           copy._reset = setTimeout(() => { if (copy.isConnected) copy.textContent = '복사'; },2000);
         } catch { copy.textContent = '복사 실패'; copy._reset = setTimeout(() => { if(copy.isConnected) copy.textContent = '복사'; },2000); }
       });
-      head.append(copy); card.append(head);
+      const actions = node('div','redeem-code-actions');
+      actions.append(copy);
+      head.append(actions);
+      card.append(head);
       if (item.rewards) card.append(node('p','redeem-rewards',item.rewards.replace(/,/g,' · ')));
       const expiryLabel = node('p','redeem-expiry',timeText(item,now));
       expiryLabel.dataset.code = normalized(item.code);
       card.append(expiryLabel);
+      if (target !== expired) {
+        const completed = isUsed(item);
+        const action = node('button','redeem-copy redeem-usage',completed ? '완료 취소' : '사용 완료');
+        action.type = 'button';
+        action.setAttribute('aria-label',item.code + ' ' + action.textContent);
+        action.addEventListener('click',() => {
+          const key = normalized(item.code);
+          if (completed) used.delete(key);
+          else used.add(key);
+          saveCodes(usedStorageKey, used);
+          render();
+          usedToggle.focus({preventScroll:true});
+        });
+        actions.append(action);
+      }
       target.append(card);
     };
     active.forEach(item => build(item,list,newOnOpen.has(normalized(item.code))));
+    completed.forEach(item => build(item,usedList,false));
     old.forEach(item => build(item,expired,false));
     if (!active.length) list.append(node('p','redeem-empty','현재 표시할 사용 가능 코드가 없어요.'));
+    if (!completed.length) usedList.append(node('p','redeem-empty','사용 완료한 코드가 없어요.'));
+    document.getElementById('redeem-used-count').textContent = String(completed.length);
     if (!old.length) expired.append(node('p','redeem-empty','만료된 코드가 없어요.'));
     document.getElementById('redeem-active-count').textContent = String(active.length);
     document.getElementById('redeem-expired-count').textContent = String(old.length);
@@ -133,11 +167,13 @@
     if (document.querySelector('dialog[open]')) return;
     if (!loaded) await load();
     if (loaded) {
-      newOnOpen = new Set(available(Date.now()).filter(isUnseen).map(x => normalized(x.code)));
+      usedList.hidden = true;
+      usedToggle.setAttribute('aria-expanded','false');
+      newOnOpen = new Set(available(Date.now()).filter(item => !isUsed(item) && isUnseen(item)).map(x => normalized(x.code)));
       render();
       newOnOpen.forEach(x => seen.add(x));
-      save(); updateDot();
-    } else { list.replaceChildren(); expired.replaceChildren(); }
+      saveCodes(storageKey,seen); updateDot();
+    } else { list.replaceChildren(); usedList.replaceChildren(); expired.replaceChildren(); }
     dialog.showModal();
   });
   document.getElementById('redeem-close').addEventListener('click',() => dialog.close());
@@ -148,11 +184,12 @@
   dialog.addEventListener('close',() => {
     newOnOpen.clear(); button.focus({preventScroll:true});
   });
-  expiredToggle.addEventListener('click',() => {
-    const open = expired.hidden;
-    expired.hidden = !open;
-    expiredToggle.setAttribute('aria-expanded',String(open));
-  });
+  for (const [toggle, section] of [[usedToggle, usedList], [expiredToggle, expired]]) {
+    toggle.addEventListener('click',() => {
+      section.hidden = !section.hidden;
+      toggle.setAttribute('aria-expanded',String(!section.hidden));
+    });
+  }
   load();
   setInterval(() => {
     if (!loaded) return;
