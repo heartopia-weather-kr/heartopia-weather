@@ -48,7 +48,7 @@
     for (let day = 1; day <= count; day++) {
       const date = prefix + String(day).padStart(2, '0');
       if (fromDate && date < fromDate) continue;
-      const firstPeriods = new Map();
+      const periodsByLabel = new Map();
       const rows = annual?.days[date]?.weather ?? [];
       for (const [hour, row] of rows.entries()) {
         if (row.weather === 'Unknown') continue;
@@ -62,10 +62,12 @@
         } else if (root.WeatherCore.special(row)) {
           label = /^aurora(?: [123])?$/.test(kind) ? '오로라' : root.WeatherCore.name(row);
         }
-        if (label && !firstPeriods.has(label)) firstPeriods.set(label, periods[Math.floor(hour / 6)]);
+        if (!label) continue;
+        if (!periodsByLabel.has(label)) periodsByLabel.set(label, new Set());
+        periodsByLabel.get(label).add(periods[Math.floor(hour / 6)]);
       }
-      if (firstPeriods.size) {
-        const summary = Array.from(firstPeriods, ([label, period]) => '〔' + period + '〕' + label);
+      if (periodsByLabel.size) {
+        const summary = Array.from(periodsByLabel, ([label, matchingPeriods]) => '〔' + [...matchingPeriods].join('·') + '〕' + label);
         lines.push(month + '월 ' + day + '일  |  ' + summary.join('  ·  '));
       }
     }
