@@ -17,7 +17,8 @@
     }
     return Boolean(row && previous && row.weather!=='Unknown' && previous.weather!=='Unknown' && normalize(row.weather)!==normalize(previous.weather));
   }
-  function shareText(day) {
+  function shareText(day, startHour = 0) {
+    if(!Number.isInteger(startHour) || startHour<0 || startHour>23) throw new RangeError('시작 시간이 올바르지 않습니다.');
     if(!day || !/^\d{4}-\d{2}-\d{2}$/.test(day.startDate) || !Array.isArray(day.weather) || day.weather.length!==24) throw new Error('완전한 하루 예보가 필요합니다.');
     const date=new Date(day.startDate+'T12:00:00+09:00');
     if(Number.isNaN(date.getTime()))throw new Error('예보 날짜가 올바르지 않습니다.');
@@ -27,23 +28,26 @@
     day.weather.forEach((row,index)=>{
       const hour=index, time=String(hour).padStart(2,'0')+':00';
       if(!row || row.time!==time || typeof row.weather!=='string' || !row.weather.trim() || (row.weather!=='Unknown' && !root.WeatherCore.entry(row.weather)))throw new Error('시간별 예보 형식이 올바르지 않습니다.');
+      if(hour<startHour)return;
       const regular=hour%6===0;
       const changed=index>0 && row.weather!=='Unknown' && day.weather[index-1].weather!=='Unknown' && normalize(row.weather)!==normalize(day.weather[index-1].weather);
-      if(regular || changed){
+      if(hour===startHour || regular || changed){
         const label=root.WeatherCore.name(row);
         entries.push(`${time} ${label}${regular?' [정기]':''}`);
       }
     });
     return heading+'\n\n'+entries.join('\n');
   }
-  function monthlyShareText(annual, year, month) {
+  function monthlyShareText(annual, year, month, fromDate) {
     const prefix = year + '-' + String(month).padStart(2, '0') + '-';
+    if (fromDate && prefix.slice(0, 7) < fromDate.slice(0, 7)) return {text:'', message:'지난 달이에요'};
     const periods = ['새벽', '오전', '오후', '밤'];
     const lines = [];
     let hasForecast = false;
     const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
     for (let day = 1; day <= count; day++) {
       const date = prefix + String(day).padStart(2, '0');
+      if (fromDate && date < fromDate) continue;
       const firstPeriods = new Map();
       const rows = annual?.days[date]?.weather ?? [];
       for (const [hour, row] of rows.entries()) {

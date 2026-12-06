@@ -119,7 +119,7 @@
     copy.addEventListener('click', async () => {
       clearTimeout(copyTimer);
       try {
-        const {text, message} = summaryText(annual, year, month);
+        const {text, message} = summaryText(annual, year, month, core.kst().date);
         if (text) await writeClipboard(text);
         copyLabel.textContent = message || '복사 완료 ✓';
       } catch {

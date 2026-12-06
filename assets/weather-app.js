@@ -43,7 +43,7 @@
   }
   function rowCard(row,first=false){const node=el('div','weather-row'+(C.special(row)?' special':''));const mark=el('span','change-mark '+(first?'mark-start':row.changed?'mark-changed':row.mark==='?'?'':'mark-unchanged'),first?'시작':row.mark==='?'?'?':row.changed?'◯':'−');mark.setAttribute('aria-label',first?'시작 날씨':row.mark==='?'?'변경 여부 확인 불가':row.changed?'날씨 변경':'날씨 유지');node.append(mark,el('strong','row-time',row.time),icon(row),el('span','row-name',C.name(row)));if(C.special(row))node.append(el('span','special-star','✧'));return node;}
   function dateLabel(date){return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',weekday:'short'}).format(new Date(date+'T12:00:00+09:00'));}
-  function currentDay(){return state.data?.days.find(day=>day.startDate===C.kst().gameDate);}
+  function currentDay(date=C.kst().gameDate){return state.data?.days.find(day=>day.startDate===date);}
   function updateTodayDate(){
     const date=C.kst().gameDate, weekday=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',weekday:'short'}).format(new Date(date+'T12:00:00+09:00'));
     $('today-date').dateTime=date;
@@ -86,9 +86,10 @@
     const button=$('weather-copy'),label=$('weather-copy-text');
     clearTimeout(copyResetTimer);
     try{
-      const day=currentDay();
+      const now=C.kst();
+      const day=currentDay(now.gameDate);
       if(!day)throw new Error('현재 게임 날짜의 예보가 없습니다.');
-      const content=window.WeatherVisual.shareText(day);
+      const content=window.WeatherVisual.shareText(day,now.hour);
       await writeWeatherClipboard(content);
       label.textContent='복사 완료 ✓';
     }catch(error){
