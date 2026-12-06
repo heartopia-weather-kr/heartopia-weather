@@ -53,6 +53,8 @@
         let label;
         if (/^(sunshower|(?:light |moderate |heavy |moon )?rain)$/.test(kind)) {
           label = '비';
+        } else if (/^(?:(?:light|moderate|heavy) )?snow$/.test(kind)) {
+          label = '눈';
         } else if (root.WeatherCore.special(row)) {
           label = /^aurora(?: [123])?$/.test(kind) ? '오로라' : root.WeatherCore.name(row);
         }
@@ -64,7 +66,7 @@
       }
     }
     if (!hasForecast) return {text:'', message:'예보 없음'};
-    if (!lines.length) return {text:'', message:'비·특수 날씨 없음'};
+    if (!lines.length) return {text:'', message:'비·눈·특수 날씨 없음'};
     return {text:[year + '년 ' + month + '월 날씨 요약', ...lines].join('\n')};
   }
   root.WeatherVisual={normalize,actualChange,shareText,monthlyShareText};
