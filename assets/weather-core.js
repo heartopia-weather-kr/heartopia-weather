@@ -56,6 +56,12 @@
     for (const [key,day] of Object.entries(annual.days)){
       if (day?.startDate!==key) throw new Error('예보 날짜가 일치하지 않습니다.');
       validateDays([day]);
+      if (day.changeRate!==null) {
+        day.weather.forEach((row,hour)=>{if(hour%6===0 && row.mark!=='?' && row.weather!=='Unknown'){row.changed=true;row.mark='⭕';}});
+        day.changes=day.weather.filter(row=>row.changed).length;
+        day.changeRate=Math.round(day.changes/24*1000)/10;
+        validateDays([day]);
+      }
     }
     return annual;
   }
