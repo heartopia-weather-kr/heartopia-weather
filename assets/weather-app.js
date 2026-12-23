@@ -65,7 +65,7 @@
     container.append(forecast(now,now.time));
     const transition=el('div','hero-transition');transition.append(el('span','hero-arrow','→'));
     const known=next&&next.mark!=='?';
-    const change=el('span','current-change'+(known?(next.changed?' is-changed':' is-unchanged'):''),next?(known?(next.changed?'⭕ 변경':'❌ 유지'):'? 확인 불가'):'다음 예보 없음');change.id='current-change';transition.append(change);container.append(transition);
+    const change=el('span','current-change'+(known?(next.changed?' is-changed':' is-unchanged'):''),next?(known?(['00:00','06:00','12:00','18:00'].includes(next.time)?'⭕ 정기':next.changed?'⭕ 변경':'❌ 유지'):'? 확인 불가'):'다음 예보 없음');change.id='current-change';transition.append(change);container.append(transition);
     if(next)container.append(forecast(next,next.time));
   }
   async function writeWeatherClipboard(content){
@@ -196,7 +196,7 @@
       const point=layout.point(hour),labelPoint=layout.point(hour,layout.labelRadius);
       const changed=row.changed;
       const slot=el('div','clock-hour');slot.style.left=point.x+'%';slot.style.top=point.y+'%';slot.dataset.hour=String(hour);slot.setAttribute('role','img');
-      slot.setAttribute('aria-label',`${source.startDate} · ${row.time} ${C.name(row)}${changed?' · 실제 날씨 변경':''}`);
+      slot.setAttribute('aria-label',`${source.startDate} · ${row.time} ${C.name(row)}${changed?(['00:00','06:00','12:00','18:00'].includes(row.time)?' · 정기 변경':' · 실제 날씨 변경'):''}`);
       const wrap=el('span','clock-icon-wrap'+(changed?' weather-shift':''));wrap.append(icon(row,true));slot.append(wrap);$('clock-hours').append(slot);
       const label=el('span','clock-time',hour===0?'00':String(hour%12||12));label.style.left=labelPoint.x+'%';label.style.top=labelPoint.y+'%';label.dataset.hour=String(hour);label.setAttribute('aria-hidden','true');$('clock-hours').append(label);
       if(changed){
