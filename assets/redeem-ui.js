@@ -1,6 +1,31 @@
 /* Redeem-code UI is isolated from weather calculations and forecasts. */
 (() => {
   'use strict';
+  const normalized = value => String(value || '').trim().toLowerCase();
+  const dateOrNull = value => typeof value === 'string' && value.trim() ? value : null;
+  const validDate = value => value == null || (typeof value === 'string' &&
+    (!value.trim() || Number.isFinite(Date.parse(value))));
+  function mergeCodes(automatic, manual) {
+    const byCode = new Map();
+    for (const item of automatic) {
+      byCode.set(normalized(item.code), {...item, code:item.code.trim()});
+    }
+    const automaticByCode = new Map(byCode);
+    for (const item of manual) {
+      const key = normalized(item.code);
+      const fallback = automaticByCode.get(key);
+      byCode.set(key, {
+        ...item, code:item.code.trim(), type:item.type === 'normal' ? 'normal' : 'special',
+        expiresAt:dateOrNull(item.expiresAt) ?? dateOrNull(fallback?.expiresAt),
+        postedAt:dateOrNull(item.postedAt) ?? dateOrNull(fallback?.postedAt)
+      });
+    }
+    return [...byCode.values()];
+  }
+  if (typeof document === 'undefined' && typeof module !== 'undefined') {
+    module.exports = {mergeCodes};
+    return;
+  }
   const button = document.getElementById('redeem-open');
   const dialog = document.getElementById('redeem-dialog');
   const list = document.getElementById('redeem-active');
@@ -18,7 +43,6 @@
   const copiedUntil = new Map();
   let automaticCache = [], manualCache = [];
   let lastExpiredSignature = '';
-  const normalized = value => String(value || '').trim().toLowerCase();
   const expiry = item => item.expiresAt ? Date.parse(item.expiresAt) : NaN;
   const isExpired = (item, now) => Number.isFinite(expiry(item)) && expiry(item) <= now;
   const isUnseen = item => !seen.has(normalized(item.code));
@@ -87,7 +111,7 @@
       actions.append(copy);
       head.append(actions);
       card.append(head);
-      if (item.rewards) card.append(node('p','redeem-rewards',item.rewards.replace(/,/g,' · ')));
+      if (item.rewards) card.append(node('p','redeem-rewards',item.rewards.replace(/,(?!\d{3}(?!\d))\s*/g,' · ')));
       const expiryLabel = node('p','redeem-expiry',timeText(item,now));
       expiryLabel.dataset.code = normalized(item.code);
       card.append(expiryLabel);
@@ -119,15 +143,15 @@
     document.getElementById('redeem-expired-count').textContent = String(old.length);
     updateDot();
   };
-  // Manual entries override automatic entries by case-insensitive code.
+  // Only validated dates can be used to fill missing manual dates.
   // A malformed or unavailable source never hides valid entries from the other source.
   const validEntries = data => {
     if (!data || !Array.isArray(data.codes)) throw new Error('Invalid redeem JSON');
     return data.codes.filter(item => item && typeof item.code === 'string' &&
       /^[a-zA-Z0-9_-]{5,40}$/.test(item.code.trim()) &&
-      (item.expiresAt == null || (typeof item.expiresAt === 'string' && Number.isFinite(Date.parse(item.expiresAt)))) &&
+      validDate(item.expiresAt) &&
       (item.rewards == null || typeof item.rewards === 'string') &&
-      (item.postedAt == null || (typeof item.postedAt === 'string' && Number.isFinite(Date.parse(item.postedAt)))));
+      validDate(item.postedAt));
   };
   const readSource = async path => {
     const response = await fetch(path + '?t=' + Date.now(),{cache:'no-store'});
@@ -147,14 +171,11 @@
       }
       return false;
     }
-    const byCode = new Map();
     // Keep the last successfully loaded data from a source that temporarily fails.
     // Separate source caches prevent a transient network error from losing its codes.
     if (automatic.status === 'fulfilled') automaticCache = automatic.value;
     if (manual.status === 'fulfilled') manualCache = manual.value;
-    for (const item of automaticCache) byCode.set(normalized(item.code), {...item,code:item.code.trim()});
-    for (const item of manualCache) byCode.set(normalized(item.code), {...item,code:item.code.trim(),type:item.type === 'normal' ? 'normal' : 'special'});
-    codes = [...byCode.values()];
+    codes = mergeCodes(automaticCache, manualCache);
     loaded = true;
     const partial = automatic.status === 'rejected' || manual.status === 'rejected';
     message.textContent = partial ? '일부 리딤코드 정보를 불러오지 못했어요. 잠시 후 다시 확인해 주세요.' : '';

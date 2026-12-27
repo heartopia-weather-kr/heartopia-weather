@@ -19,7 +19,7 @@ url = f'http://127.0.0.1:{server.server_port}'
 original = json.loads((ROOT / 'annual-weather.json').read_text(encoding='utf-8'))
 try:
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, channel='msedge')
+        browser = p.chromium.launch(headless=True)
         context = browser.new_context(timezone_id='America/Los_Angeles')
         timer_hook = """
             const interval = window.setInterval;
@@ -29,7 +29,7 @@ try:
             };
         """
         # Install after Playwright's clock shim, immediately before app startup.
-        context.route('**/assets/weather-app.js', lambda route: route.fulfill(
+        context.route('**/assets/weather-app.js*', lambda route: route.fulfill(
             body=timer_hook + (ROOT / 'assets/weather-app.js').read_text(encoding='utf-8'),
             content_type='application/javascript'))
         errors = []
@@ -67,10 +67,10 @@ try:
             page.clock.run_for(60000)
             assert page.locator('#calculator-run').is_enabled()
         payload = copy.deepcopy(original)
-        payload['basisDate'] = '2026-11-24'
+        payload['checkedDate'] = '2099-11-24'
         page.evaluate('async () => await window.retryForecast()')
         assert page.locator('#load-error').is_hidden()
-        assert '2026.11.24' in page.locator('#status').inner_text()
+        assert '2099.11.24' in page.locator('#status').inner_text()
         assert page.locator('#calculator-dialog').is_visible()
         page.locator('#calculator-run').click()
         assert page.locator('#calculator-result .result-summary').count() == 1

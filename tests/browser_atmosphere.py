@@ -74,7 +74,7 @@ try:
         page.wait_for_function("document.querySelector('.hero-atmosphere').dataset.effect==='none'")
         page.clock.run_for(2000)
         page.wait_for_function("document.querySelector('.hero-atmosphere').children.length===0")
-        page.clock.set_system_time(datetime.fromisoformat('2027-01-01T08:00:00+00:00'));page.clock.run_for(121000)
+        page.clock.set_system_time(datetime.fromisoformat('2099-01-01T08:00:00+00:00'));page.clock.run_for(121000)
         assert page.locator('.hero-atmosphere').get_attribute('data-effect')=='none'
         assert page.locator('.hero-atmosphere').count()==1
         preview=context.new_page();preview.on('pageerror',lambda error:errors.append(str(error)))

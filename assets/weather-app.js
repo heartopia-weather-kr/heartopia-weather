@@ -6,7 +6,7 @@
   const saveSetting=(key,value)=>{try{localStorage.setItem(key,value);}catch{/* Browsing without storage remains usable. */}};
   const state={data:null,day:0,clockMode:C.kst().hour<12?'am':'pm',clockPeriod:C.kst().hour<12?'am':'pm',notice:null,loading:false,forecastMode:'full',forecastPeriod:0,todayPreview:false};
   const atmosphere=window.WeatherAtmosphere.create(document.querySelector('.hero'));
-  const periodLabels=['새벽 · 00:00 ~ 05:00','오전 · 06:00 ~ 11:00','오후 · 12:00 ~ 17:00','저녁 · 18:00 ~ 23:00'];
+  const periodLabels=['새벽 · 00:00 ~ 05:00','오전 · 06:00 ~ 11:00','오후 · 12:00 ~ 17:00','밤 · 18:00 ~ 23:00'];
   function el(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
   let iconId=0;
   function extraWeatherIcon(kind){
@@ -41,7 +41,7 @@
     }).catch(()=>{/* Keep the source icon, without a rectangular fallback glow. */});
     return svg;
   }
-  function rowCard(row,first=false){const node=el('div','weather-row'+(C.special(row)?' special':''));const mark=el('span','change-mark '+(first?'mark-start':row.changed?'mark-changed':row.mark==='?'?'':'mark-unchanged'),first?'시작':row.mark==='?'?'?':row.changed?'◯':'−');mark.setAttribute('aria-label',first?'시작 날씨':row.mark==='?'?'변경 여부 확인 불가':row.changed?'날씨 변경':'날씨 유지');node.append(mark,el('strong','row-time',row.time),icon(row),el('span','row-name',C.name(row)));if(C.special(row))node.append(el('span','special-star','✧'));return node;}
+  function rowCard(row,first=false){const node=el('div','weather-row'+(C.special(row)?' special':''));const mark=el('span','change-mark '+(first?'mark-start':row.changed?'mark-changed':row.mark==='?'?'':'mark-unchanged'),first?'시작':row.mark==='?'?'?':row.changed?'◯':'−');mark.setAttribute('aria-label',first?'시작 날씨':row.mark==='?'?'변경 여부 확인 불가':row.regular?'정기 변경':row.changed?'날씨 변경':'날씨 유지');node.append(mark,el('strong','row-time',row.time),icon(row),el('span','row-name',C.name(row)));if(C.special(row))node.append(el('span','special-star','✧'));return node;}
   function dateLabel(date){return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',weekday:'short'}).format(new Date(date+'T12:00:00+09:00'));}
   function currentDay(date=C.kst().gameDate){return state.data?.days.find(day=>day.startDate===date);}
   function updateTodayDate(){
@@ -51,7 +51,7 @@
   }
   function renderBasisDate(){
     if(!state.data)return;
-    $('status').textContent=`데이터 기준일: ${state.data.basisDate.replaceAll('-','.')}`;
+    $('status').textContent=`데이터 확인일: ${state.data.checkedDate.replaceAll('-','.')}`;
   }
   function renderToday(){
     updateTodayDate();
@@ -65,7 +65,7 @@
     container.append(forecast(now,now.time));
     const transition=el('div','hero-transition');transition.append(el('span','hero-arrow','→'));
     const known=next&&next.mark!=='?';
-    const change=el('span','current-change'+(known?(next.changed?' is-changed':' is-unchanged'):''),next?(known?(['00:00','06:00','12:00','18:00'].includes(next.time)?'⭕ 정기':next.changed?'⭕ 변경':'❌ 유지'):'? 확인 불가'):'다음 예보 없음');change.id='current-change';transition.append(change);container.append(transition);
+    const change=el('span','current-change'+(known?(next.changed?' is-changed':' is-unchanged'):''),next?(known?(next.regular?'⭕ 정기':next.changed?'⭕ 변경':'❌ 유지'):'? 대기'):'다음 예보 없음');change.id='current-change';transition.append(change);container.append(transition);
     if(next)container.append(forecast(next,next.time));
   }
   async function writeWeatherClipboard(content){
@@ -90,6 +90,11 @@
       const day=currentDay(now.gameDate);
       if(!day)throw new Error('현재 게임 날짜의 예보가 없습니다.');
       const content=window.WeatherVisual.shareText(day,now.hour);
+      if(!content){
+        label.textContent='예보 대기 중';
+        copyResetTimer=setTimeout(()=>{label.textContent='복사';},2000);
+        return;
+      }
       await writeWeatherClipboard(content);
       label.textContent='복사 완료 ✓';
     }catch(error){
@@ -157,14 +162,14 @@
     }
     if(grouped){
       const i=state.forecastPeriod;
-      $('group-title').textContent=['새벽','오전','오후','저녁'][i];
+      $('group-title').textContent=['새벽','오전','오후','밤'][i];
       $('group-range').textContent=periodLabels[i].split(' · ')[1];
       $('group-prev').disabled=i===0;
       $('group-next').disabled=i===3;
       const dots=$('group-dots');dots.replaceChildren();
       for(let j=0;j<4;j++){
         const dot=el('button','group-dot'+(j===i?' active':''));dot.type='button';
-        dot.setAttribute('aria-label',`${['새벽','오전','오후','저녁'][j]} 시간대 보기`);
+        dot.setAttribute('aria-label',`${['새벽','오전','오후','밤'][j]} 시간대 보기`);
         dot.setAttribute('aria-pressed',String(j===i));
         dot.addEventListener('click',()=>setForecastPeriod(j));
         dots.append(dot);
@@ -196,7 +201,7 @@
       const point=layout.point(hour),labelPoint=layout.point(hour,layout.labelRadius);
       const changed=row.changed;
       const slot=el('div','clock-hour');slot.style.left=point.x+'%';slot.style.top=point.y+'%';slot.dataset.hour=String(hour);slot.setAttribute('role','img');
-      slot.setAttribute('aria-label',`${source.startDate} · ${row.time} ${C.name(row)}${changed?(['00:00','06:00','12:00','18:00'].includes(row.time)?' · 정기 변경':' · 실제 날씨 변경'):''}`);
+      slot.setAttribute('aria-label',`${source.startDate} · ${row.time} ${C.name(row)}${changed?(row.regular?' · 정기 변경':' · 실제 날씨 변경'):''}`);
       const wrap=el('span','clock-icon-wrap'+(changed?' weather-shift':''));wrap.append(icon(row,true));slot.append(wrap);$('clock-hours').append(slot);
       const label=el('span','clock-time',hour===0?'00':String(hour%12||12));label.style.left=labelPoint.x+'%';label.style.top=labelPoint.y+'%';label.dataset.hour=String(hour);label.setAttribute('aria-hidden','true');$('clock-hours').append(label);
       if(changed){
@@ -251,7 +256,6 @@
   let lastGameDate;
   function renderForecastWindow(gameDate,data=C.annualWindow(annualForecast,gameDate)){
     const previous=state.data?.days[state.day]?.startDate;
-    const dateChanged=lastGameDate!==gameDate;
     state.data=data;
     const index=state.data.days.findIndex(day=>day.startDate===previous&&day.startDate>gameDate);
     const todayIndex=state.data.days.findIndex(day=>day.startDate===gameDate);
@@ -260,7 +264,7 @@
     lastGameDate=gameDate;
     syncClockPeriod();
     populateCalculator();renderToday();renderWeek();renderSelected();renderClock();renderBasisDate();
-    if(dateChanged)$('calculator-result').replaceChildren();
+    $('calculator-result').replaceChildren();
     calendar.update(annualForecast,gameDate);
   }
   async function loadWeather(){
@@ -278,7 +282,7 @@
       }
       $('load-error').hidden=true;
     }catch(error){
-      $('load-error').hidden=false;$('load-error').textContent=error.message+(state.data?' 마지막으로 불러온 예보를 표시합니다.':' 예보는 자동으로 다시 불러옵니다.');
+      $('load-error').hidden=false;$('load-error').textContent='예보 오류 · '+error.message+(state.data?' 마지막으로 불러온 예보를 표시합니다.':' 예보는 자동으로 다시 불러옵니다.');
       if(!state.data){$('current-weather').replaceChildren(el('p','empty','날씨 정보를 불러오지 못했어요.'));$('week-days').replaceChildren(el('p','empty','7일 예보를 불러오지 못했어요.'));}
     }finally{state.loading=false;}
   }

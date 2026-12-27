@@ -27,7 +27,8 @@ class WeatherRulesTest(unittest.TestCase):
                 self.assertTrue(all(row["weather"] == english for row in day["weather"]))
                 self.assertTrue(all(row["name"] == weather.KO[english] for row in day["weather"]))
                 self.assertTrue(all(row["special"] == (identifier == 301) for row in day["weather"]))
-                self.assertEqual(day["changes"], 0)
+                self.assertEqual(day["changes"], 4)
+                self.assertEqual([i for i,r in enumerate(day["weather"]) if r["changed"]], [0,6,12,18])
 
     def test_preserved_change_rules(self):
         self.assertEqual(weather.normalized("Rainbow 2"), weather.normalized("Rainbow 1"))
@@ -39,7 +40,7 @@ class WeatherRulesTest(unittest.TestCase):
         for day in data["days"]:
             self.assertEqual(len(day["weather"]), 24)
             for before, row in zip(day["weather"], day["weather"][1:]):
-                self.assertEqual(row["changed"], weather.normalized(row["weather"]) != weather.normalized(before["weather"]))
+                self.assertEqual(row["changed"], int(row["time"][:2]) % 6 == 0 or weather.normalized(row["weather"]) != weather.normalized(before["weather"]))
 
 
 if __name__ == "__main__":

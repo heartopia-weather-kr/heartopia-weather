@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 KST = ZoneInfo("Asia/Seoul")
 ROOT = Path(__file__).resolve().parent
-OUTPUT_FILE = ROOT / "weather.json"
+REGULAR_HOURS = (0, 6, 12, 18)
 
 NAMES = {
     101: ("Sunny", "Clear"), 102: "Cloudy", 104: "Heatwave",
@@ -106,8 +106,10 @@ def build_day(day, tables, *, include_ids=False):
     for hour in range(24):
         current = at(day, hour)
         previous = at(day - timedelta(days=1), 23) if hour == 0 else at(day, hour - 1)
-        changed = current is not None and previous is not None and normalized(current) != normalized(previous)
         unknown = current is None
+        regular = not unknown and hour in REGULAR_HOURS
+        known = not unknown and (regular or previous is not None)
+        changed = known and (regular or normalized(current) != normalized(previous))
         name = "?" if unknown else (KO.get(current) or
             ("유성우 " + current.split()[-1] if current.startswith("Meteor Shower") else
              "오로라 " + current.split()[-1] if current.startswith("Aurora") else current))
@@ -117,16 +119,14 @@ def build_day(day, tables, *, include_ids=False):
         rows.append({
             "time": f"{hour:02d}:00", "weather": current or "Unknown",
             "name": name, "icon": icon, "changed": bool(changed),
-            "mark": "?" if unknown or previous is None else ("⭕" if changed else "❌"),
+            "regular": regular, "mark": "?" if not known else ("⭕" if changed else "❌"),
             "special": bool(current and (current.startswith(("Meteor Shower", "Aurora")) or current in ("Rainbow", "Moon Rainbow"))),
         })
         if include_ids:
             rows[-1]["id"] = identifier(day, hour)
     changes = sum(row["changed"] for row in rows)
     # Unknown comparisons must not silently become a 0% change rate.
-    complete = all(at(day, h) is not None and
-                   (at(day - timedelta(days=1), 23) if h == 0 else at(day, h - 1)) is not None
-                   for h in range(24))
+    complete = all(row["mark"] != "?" for row in rows)
     rate = round(changes / 24 * 100, 1) if complete else None
     status = ("❓ 확인 불가" if rate is None else
               "🟢 안정적" if rate <= 25 else
@@ -137,17 +137,11 @@ def build_day(day, tables, *, include_ids=False):
         subset = rows[i*6:i*6+6]
         periods.append({"key": key, "label": f"{i*6:02d}:00 ~ {i*6+5:02d}:00",
                         "changes": sum(r["changed"] for r in subset), "weather": subset})
+    if changes != sum(period["changes"] for period in periods):
+        raise ValueError(f"Period totals disagree on {day}")
     return {
         "startDate": day.isoformat(), "endDate": day.isoformat(),
         "dateLabel": f"{day.month}월 {day.day}일", "timeRange": "00:00 ~ 23:00",
         "changes": changes, "changeRate": rate, "status": status,
         "weather": rows, "periods": periods,
     }
-
-def main():
-    data = build()
-    OUTPUT_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Saved {len(data['days'])} calendar dates: {data['days'][0]['startDate']} ~ {data['days'][-1]['startDate']}")
-
-if __name__ == "__main__":
-    main()

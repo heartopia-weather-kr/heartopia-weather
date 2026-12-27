@@ -1,23 +1,20 @@
 const assert=require('node:assert/strict');
 require('../assets/weather-visual.js');
 const V=globalThis.WeatherVisual;
-const day=date=>({startDate:date,weather:Array.from({length:24},(_,i)=>({time:String(i).padStart(2,'0')+':00',weather:'Sunny',changed:true}))});
-const days=[day('2026-11-08'),day('2026-11-09')];
-for(const hour of [0,6,12,18])assert.equal(V.actualChange(days,days[1].startDate,hour),false,'Forced changes do not imply a visual shift');
-assert.equal(V.actualChange(days,days[0].startDate,0),false,'Unknown previous hour');
-days[0].weather[23].weather='Cloudy';
-assert.equal(V.actualChange(days,days[1].startDate,0),true,'23 to 00 across calendar dates');
-days[1].weather[0].weather='Cloudy';
-assert.equal(V.actualChange(days,days[1].startDate,0),false,'Unchanged at midnight');
-days[1].weather[6].weather='Light Rain';
-assert.equal(V.actualChange(days,days[1].startDate,6),true,'Changes outside regular periods');
+require('../assets/weather-core.js');
+const annual=require('../annual-weather.json');
+const day=annual.days['2026-12-24'];
+assert.equal(day.weather[0].regular,true);
+assert.equal(day.weather[0].changed,true);
+assert.equal(WeatherCore.calculate(day,0,23).changes,day.changes-1);
+const output=V.monthlyShareText(annual,2026,12,'2026-12-27').text;
+assert.ok(!output.includes('12월 26일'));
+assert.match(output,/〔새벽·오전〕눈/);
+assert.match(output,/〔밤〕유성우/);
 for(const [before,after,changed] of [
  ['Rainbow 1','Rainbow 2',false],[' Aurora 1 ','aurora 2',true],
  ['Meteor Shower 1','Meteor Shower 3',true],['Moon Rainbow','Rainbow',true],
  ['Moon Rainbow','Moon Rainbow',false],['Sunny',' sunny ',false]
 ]){
- days[1].weather[8].weather=before;days[1].weather[9].weather=after;
- assert.equal(V.actualChange(days,days[1].startDate,9),changed,`${before} -> ${after}`);
+ assert.equal(V.normalize(before)!==V.normalize(after),changed);
 }
-assert.equal(V.actualChange([],days[0].startDate,12),false);
-console.log('PASS: display-only shifts, fixed-hour exclusions, missing previous data, midnight/game-day boundaries, special variants');

@@ -2,10 +2,13 @@ name: Check weather UI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'review/weather-*']
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,9 +17,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: node --check assets/weather-app.js
-      - run: node --check assets/weather-core.js
+      - run: python -m pip install pillow playwright
+      - run: for script in assets/*.js; do node --check "$script"; done
       - run: node --test tests/*.test.cjs
-      - run: python -m py_compile weather.py
       - run: python build_annual_weather.py --check
-      - run: python -m unittest discover -s tests -p test_annual_weather.py
+      - run: python -m unittest discover -s tests -v
+      - run: python -m playwright install --with-deps chromium
+      - name: Check desktop and mobile in Light and Midnight
+        run: python tests/browser_annual_weather.py
+      - name: Check missing and malformed forecasts
+        run: python tests/browser_data_validation.py

@@ -47,7 +47,7 @@
     return data;
   }
   function validateAnnualHeader(annual) {
-    if (annual?.version!==1 || !validDate(annual.basisDate) || !annual.days || Array.isArray(annual.days) || typeof annual.days!=='object') throw new Error('연간 예보 형식이 올바르지 않습니다.');
+    if (annual?.version!==1 || !validDate(annual.basisDate) || !validDate(annual.checkedDate) || annual.checkedDate<annual.basisDate || !annual.days || Array.isArray(annual.days) || typeof annual.days!=='object') throw new Error('연간 예보 형식이 올바르지 않습니다.');
   }
   function validateAnnual(annual) {
     validateAnnualHeader(annual);
@@ -56,12 +56,13 @@
     for (const [key,day] of Object.entries(annual.days)){
       if (day?.startDate!==key) throw new Error('예보 날짜가 일치하지 않습니다.');
       validateDays([day]);
-      if (day.changeRate!==null) {
-        day.weather.forEach((row,hour)=>{if(hour%6===0 && row.mark!=='?' && row.weather!=='Unknown'){row.changed=true;row.mark='⭕';}});
-        day.changes=day.weather.filter(row=>row.changed).length;
-        day.changeRate=Math.round(day.changes/24*1000)/10;
-        validateDays([day]);
+      for (const row of day.weather) {
+        if (typeof row.regular!=='boolean' || (row.regular && !row.changed)
+          || (row.mark==='?' && row.changed) || (row.weather==='Unknown' && row.mark!=='?')) {
+          throw new Error('날씨 변경 정보가 올바르지 않습니다.');
+        }
       }
+      if ((day.changeRate===null)!==day.weather.some(row=>row.mark==='?')) throw new Error('예보 확정 상태가 일치하지 않습니다.');
     }
     return annual;
   }
@@ -83,7 +84,7 @@
       };
     });
     validateDays(days);
-    return {basisDate:annual.basisDate, days};
+    return {basisDate:annual.basisDate,checkedDate:annual.checkedDate,days};
   }
   function calculate(day,start,end) {
     if (![start,end].every(hour => Number.isInteger(hour) && hour>=0 && hour<24)) throw new Error('시간을 선택해 주세요.');

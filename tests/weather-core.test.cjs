@@ -3,7 +3,7 @@ const fs=require('node:fs');
 require('../assets/weather-core.js');
 const C=globalThis.WeatherCore;
 // Use the committed calendar-day forecast without legacy 06:00 reshuffling.
-const data=JSON.parse(fs.readFileSync('weather.json','utf8'));
+const data={...C.annualWindow(require('../annual-weather.json'),'2026-11-08'),updated:'2026-11-08 00:00'};
 C.validate(data);
 assert.equal(C.catalog.length,24);
 assert.equal(C.name({weather:'Heavy Rain'}),'강한 비');
@@ -37,4 +37,4 @@ for(const mutate of invalidCases){const candidate=structuredClone(data);mutate(c
 const fallback=structuredClone(data);delete fallback.days[0].weather[0].name;delete fallback.days[0].weather[0].special;fallback.days[0].weather[0].weather='Unknown';C.validate(fallback);
 assert.deepEqual(C.validate(data),data);
 console.log(`PASS: ${invalidCases.length} malformed payload cases rejected before state replacement`);
-console.log('PASS: 24 catalog entries, mappings, KST boundary, special weather, schema, 4,032 calculator intervals');
+console.log('PASS: 24 catalog entries, mappings, KST boundary, special weather, schema, 9 days of calculator intervals');

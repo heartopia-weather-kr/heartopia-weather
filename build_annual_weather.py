@@ -26,11 +26,12 @@ def forecast_days():
     return days
 
 
-def annual_data(basis_date, days):
+def annual_data(basis_date, days, checked_date):
     unknown = weather.build_day(date(2026, 1, 1), {}, include_ids=True)
     return {
         "version": 1,
         "basisDate": basis_date,
+        "checkedDate": checked_date,
         "days": days,
         "unknownWeather": unknown["weather"],
         "unknownStatus": unknown["status"],
@@ -52,6 +53,8 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--basis-date", type=date.fromisoformat)
     mode.add_argument("--check", action="store_true")
+    parser.add_argument("--checked-date", type=date.fromisoformat,
+                        help="KST date when the source was actually verified")
     args = parser.parse_args()
     existing = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else None
     previous = json.loads(existing) if existing else None
@@ -59,15 +62,27 @@ def main():
     if not days:
         parser.error("No annual sources found.")
     if args.check:
-        if not previous or annual_data(previous["basisDate"], days) != previous:
+        if args.checked_date or not previous:
+            parser.error("Check requires an existing file and no date overrides.")
+        checked = previous.get("checkedDate")
+        if not checked or date.fromisoformat(checked) < date.fromisoformat(previous["basisDate"]):
+            parser.error("Invalid confirmation date.")
+        if annual_data(previous["basisDate"], days, checked) != previous:
             parser.error("Annual display data is out of date.")
         return
+
+    def hourly_ids(records):
+        return {key: [item["id"] for item in day["weather"]] for key, day in records.items()}
+
     basis = args.basis_date.isoformat()
-    if previous and days == previous["days"]:
+    if previous and hourly_ids(days) == hourly_ids(previous["days"]):
         basis = previous["basisDate"]
     elif previous and basis < previous["basisDate"]:
         parser.error("The basis date cannot precede the previous release.")
-    content = encode(annual_data(basis, days))
+    checked = (args.checked_date or args.basis_date).isoformat()
+    if checked < basis or (previous and checked < previous.get("checkedDate", basis)):
+        parser.error("The confirmation date cannot precede the source or last check.")
+    content = encode(annual_data(basis, days, checked))
     if content != existing:
         with NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", dir=OUTPUT.parent, delete=False) as stream:
             temp = Path(stream.name)

@@ -57,19 +57,19 @@ try:
         assert not page.locator('#forecast-dialog').is_visible()
         assert page.locator('main .hourly').count() == 0
         assert page.locator('#warning').count() == 0
-        assert page.locator('#status').inner_text() == '데이터 기준일: 2026.11.23'
+        assert page.locator('#status').inner_text() == "데이터 확인일: " + json.loads((ROOT/"annual-weather.json").read_text(encoding="utf-8"))["checkedDate"].replace("-",".")
         assert page.locator('.icon-catalog').count() == 0
         assert page.evaluate('WeatherCore.catalog.length') == 24
         assert page.locator('#today-date').count() == 1
         assert page.locator('#clock-now, .clock-caption').count() == 0
         assert page.locator('#week-title svg.line-icon').count() == 1
-        assert page.locator('.upcoming svg').count() == 1
-        assert page.locator('.hero-transition #current-change').inner_text() == '⭕ 변경'
+        assert page.locator('.calendar-day').count() == 30
+        assert page.locator('.hero-transition #current-change').inner_text() == '⭕ 정기'
         assert page.locator('#current-change').get_attribute('class').endswith('is-changed')
         assert page.evaluate("async () => { const image = new Image(); image.src = 'assets/hero-landscape.png'; await image.decode(); return image.naturalWidth > 0; }")
         assert page.locator('.clock-hour').count() == 12
         assert page.locator('#clock-title button').count() == 0
-        assert page.locator('#today-changes').inner_text() == '6회'
+        assert page.locator('#today-changes').inner_text() == '8회'
         main_clock = page.locator('#clock-center').inner_text()
         main_today = page.locator('#current-weather').inner_text()
         calculator_date = page.locator('#calculator-date').input_value()
@@ -125,7 +125,7 @@ try:
             for hour in range(start,start+12):
                 index=hour
                 previous=day['weather'][index-1] if index else annual['days']['2026-11-07' if day_index==0 else '2026-11-08']['weather'][23]
-                expected=previous is not None and normalize(day['weather'][index]['weather'])!=normalize(previous['weather'])
+                expected=hour%6==0 or previous is not None and normalize(day['weather'][index]['weather'])!=normalize(previous['weather'])
                 slot=page.locator(f'.clock-hour[data-hour="{hour}"]')
                 assert bool(slot.locator('.weather-shift').count()) == expected, (day_index,hour,expected)
                 glow=slot.locator('.weather-icon').evaluate('(node)=>getComputedStyle(node).filter')
@@ -306,10 +306,10 @@ try:
         page.locator('.day-card').last.wait_for()
         assert not page.locator('#notice-dialog').is_visible()
         # Stale forecasts remain browsable, but are never labeled today's forecast.
-        page.clock.set_system_time(__import__('datetime').datetime.fromisoformat('2027-01-01T08:00:00+00:00'))
+        page.clock.set_system_time(__import__('datetime').datetime.fromisoformat('2099-01-01T08:00:00+00:00'))
         page.clock.run_for(15*60000+500)
-        page.wait_for_function("document.querySelector('#today-date').dateTime==='2027-01-01'")
-        assert page.locator('#status').inner_text() == '데이터 기준일: 2026.11.23'
+        page.wait_for_function("document.querySelector('#today-date').dateTime==='2099-01-01'")
+        assert page.locator('#status').inner_text() == "데이터 확인일: " + json.loads((ROOT/"annual-weather.json").read_text(encoding="utf-8"))["checkedDate"].replace("-",".")
         assert page.locator('#warning').count() == 0
         assert page.locator('.hero-forecast strong').all_text_contents() == ['?', '?']
         # A fresh visit with a failed request must contain no fake forecasts.
@@ -329,7 +329,7 @@ try:
         failed.locator('.day-card').last.wait_for()
         assert failed.locator('#calculator-run').is_enabled()
         # Dense, test-only alternating forecast: all twelve outer icons glow.
-        # Fixture stays in memory; never write or change the real weather.json.
+        # Fixture stays in memory; never write or change the annual forecast.
         dense=json.loads(json.dumps(annual))
         for day in dense['days'].values():
             for i,row in enumerate(day['weather']):
@@ -371,7 +371,7 @@ try:
             }"""),f'Consecutive glow overlap at {width}'
         assert not errors, errors
         browser.close()
-        print('PASS: actual-change rings/sector orbit, shared centers, 12 consecutive changes in both themes, 320-1536px no overlaps, no refresh button, automatic retry/15-minute fetch, KST boundaries, existing modal/calculator behavior, no JS errors')
+        print('PASS: regular and actual change rings/sector orbit, shared centers, 12 consecutive changes in both themes, 320-1536px no overlaps, no refresh button, automatic retry/15-minute fetch, KST boundaries, existing modal/calculator behavior, no JS errors')
         print('Screenshots:', Path(tempfile.gettempdir())/'heartopia-desktop.png', Path(tempfile.gettempdir())/'heartopia-mobile.png')
 finally:
     server.shutdown()

@@ -71,7 +71,7 @@ class CalendarWeatherTests(unittest.TestCase):
             self.assertFalse(rows[13]["changed"])
             self.assertIsNone(data["days"][0]["changeRate"])
 
-    def test_no_forced_six_hour_change(self):
+    def test_normalized_weather_names(self):
         self.assertEqual(weather.normalized("Rainbow 2"), weather.normalized("Rainbow"))
         self.assertNotEqual(weather.normalized("Meteor Shower 1"), weather.normalized("Meteor Shower 2"))
 

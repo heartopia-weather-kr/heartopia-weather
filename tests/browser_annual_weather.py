@@ -1,5 +1,6 @@
 """Exercise the distributed annual file in real desktop and mobile viewports."""
 import functools
+import json
 import threading
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -8,7 +9,8 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-BASIS = "데이터 기준일: 2026.11.23"
+release = json.loads((ROOT / "annual-weather.json").read_text(encoding="utf-8"))
+BASIS = "데이터 확인일: " + release["checkedDate"].replace("-", ".")
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -35,6 +37,11 @@ def run(browser, url, options):
     page.on("request", lambda request: requests.append(request.url))
     clock = page.clock
     clock.install(time=datetime.fromisoformat("2026-11-25T23:59:00+09:00"))
+    page.route("**/manual-redeem-codes.json*", lambda route: route.fulfill(json={"codes":[
+        {"code":" SAMPLE77 ", "rewards":"골드 ×50,000, 비료 ×2", "expiresAt":None, "type":"special"},
+        {"code":"UNKNOWN77", "expiresAt":None}]}))
+    page.route("**/redeem-codes.json*", lambda route: route.fulfill(json={"codes":[
+        {"code":"sample77","expiresAt":"2027-02-01T12:00:00Z"}]}))
     page.goto(url)
     expect_date(page, "2026-11-25")
     expect(page.locator("html")).to_have_attribute("data-theme", "light")
@@ -46,7 +53,10 @@ def run(browser, url, options):
     assert "11월 25일" in page.evaluate("navigator.clipboard.readText()")
     page.locator("#redeem-open").click()
     expect(page.locator("#redeem-dialog")).to_be_visible()
-    expect(page.locator("#redeem-active-count")).not_to_have_text("0")
+    expect(page.locator("#redeem-active-count")).to_have_text("2")
+    expect(page.locator("#redeem-active")).to_contain_text("골드 ×50,000 · 비료 ×2")
+    expect(page.locator("#redeem-active")).to_contain_text("2027.")
+    expect(page.locator("#redeem-active")).to_contain_text("만료일 미확인")
     page.locator("#redeem-close").click()
     page.locator(".day-card").first.click()
     expect(page.locator("#periods .weather-row")).to_have_count(24)
@@ -77,18 +87,50 @@ def run(browser, url, options):
     clock.set_system_time(datetime.fromisoformat("2026-12-31T23:59:00+09:00"))
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     expect_date(page, "2026-12-31")
-    expect(page.locator(".hero-forecast strong").last).to_have_text("?")
+    expect(page.locator("#current-change")).to_have_text("⭕ 정기")
+    expect(page.locator(".hero-forecast strong").last).not_to_have_text("?")
     clock.run_for(60_100)
     expect_date(page, "2027-01-01")
+    expect(page.locator("#today-changes")).to_have_text(str(release["days"]["2027-01-01"]["changes"])+"회")
+    expect(page.locator('.change-ring[data-hour="0"]')).to_have_count(1)
+    expect(page.locator('.change-ring[data-hour="6"]')).to_have_count(1)
+    clock.set_system_time(datetime.fromisoformat("2026-12-30T17:00:00+09:00"))
+    page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+    for theme in ["light","midnight"]:
+        page.locator(f'[data-theme-choice="{theme}"]').click()
+        expect(page.locator("html")).to_have_attribute("data-theme",theme)
+        expect(page.locator("#current-change")).to_have_text("⭕ 정기")
+        expect(page.locator('.change-ring[data-hour="18"]')).to_have_count(1)
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.locator("#today-title button").click()
+        day = release["days"]["2026-12-30"]
+        for label in [str(day["changes"])+"회", str(day["changeRate"])+"%", day["status"].split(" ",1)[1]]:
+            expect(page.locator("#day-summary")).to_contain_text(label)
+        expect(page.locator("#periods")).to_contain_text("밤")
+        expect(page.locator(".mark-changed")).to_have_count(day["changes"])
+        page.locator("#forecast-close").click()
+    page.locator("#calculator-toggle").click()
+    page.locator("#calculator-start").select_option("17")
+    page.locator("#calculator-end").select_option("18")
+    page.locator("#calculator-run").click()
+    expect(page.locator("#calculator-result")).to_contain_text("변경 1회")
+    page.locator("#calculator-close").click()
+    from datetime import timedelta
+    missing = datetime.fromisoformat(max(release["days"])+"T00:00:00+09:00")+timedelta(days=1)
+    clock.set_system_time(missing)
+    page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+    expect_date(page,missing.date().isoformat())
     expect(page.locator("#today-changes")).to_have_text("?")
     expect(page.locator("#clock-center strong").first).to_have_text("?")
+    page.locator("#weather-copy").click()
+    expect(page.locator("#weather-copy-text")).to_have_text("예보 대기 중")
     page.locator("#calculator-toggle").click()
     page.locator("#calculator-run").click()
     expect(page.locator("#calculator-result .form-error")).to_contain_text("데이터가 없어")
     assert sum(url.endswith("/annual-weather.json") for url in requests) == 1
     assert not any("/weather.json" in url for url in requests)
     page.reload()
-    expect_date(page, "2027-01-01")
+    expect_date(page, missing.date().isoformat())
     assert not errors, errors
     context.close()
 
@@ -99,7 +141,7 @@ if __name__ == "__main__":
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(headless=True, channel="msedge")
+                browser = playwright.chromium.launch(headless=True)
                 url = f"http://127.0.0.1:{server.server_port}"
                 run(browser, url, {"viewport": {"width": 1536, "height": 1000}})
                 print("PASS: desktop annual weather, KST date boundaries and UI")

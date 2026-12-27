@@ -28,5 +28,5 @@ class AnnualWeatherTests(unittest.TestCase):
                 self.assertEqual(current, expected, key)
         self.assertEqual(total, 8760)
         self.assertEqual(sum(key.startswith("2026-") for key in release["days"]), 365)
-        self.assertEqual(release, annual.annual_data(release["basisDate"], annual.forecast_days()))
+        self.assertEqual(release, annual.annual_data(release["basisDate"], annual.forecast_days(), release["checkedDate"]))
         print(f"2026: {total} hourly rows, {len(missing)} missing/unmapped; {missing}")

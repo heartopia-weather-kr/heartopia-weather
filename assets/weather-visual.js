@@ -1,21 +1,9 @@
-/* Display-only comparison. Never use this for change counts or calculator results. */
+// Display and share the change decisions stored in the annual forecast.
 (function (root) {
   'use strict';
   function normalize(weather) {
     const value=weather.trim().toLowerCase();
-    // Same special/variant comparison as weather.py, without forced six-hour changes.
     return /^rainbow(?:\s+\d+)?$/.test(value)?'rainbow':value;
-  }
-  function actualChange(days,gameDate,hour) {
-    const day=days.find(item=>item.startDate===gameDate);
-    if(!day || !Number.isInteger(hour) || hour<0 || hour>23)return false;
-    const index=hour, row=day.weather[index];
-    let previous=day.weather[index-1];
-    if(index===0){
-      const date=new Date(gameDate+'T00:00:00Z');date.setUTCDate(date.getUTCDate()-1);
-      previous=days.find(item=>item.startDate===date.toISOString().slice(0,10))?.weather[23];
-    }
-    return Boolean(row && previous && row.weather!=='Unknown' && previous.weather!=='Unknown' && normalize(row.weather)!==normalize(previous.weather));
   }
   function shareText(day, startHour = 0) {
     if(!Number.isInteger(startHour) || startHour<0 || startHour>23) throw new RangeError('시작 시간이 올바르지 않습니다.');
@@ -29,13 +17,16 @@
       const hour=index, time=String(hour).padStart(2,'0')+':00';
       if(!row || row.time!==time || typeof row.weather!=='string' || !row.weather.trim() || (row.weather!=='Unknown' && !root.WeatherCore.entry(row.weather)))throw new Error('시간별 예보 형식이 올바르지 않습니다.');
       if(hour<startHour)return;
-      const regular=hour%6===0;
-      const changed=index>0 && row.weather!=='Unknown' && day.weather[index-1].weather!=='Unknown' && normalize(row.weather)!==normalize(day.weather[index-1].weather);
-      if(hour===startHour || regular || changed){
+      if(row.weather==='Unknown'){
+        if(hour===startHour || day.weather[index-1]?.weather!=='Unknown') entries.push(time+' ? (대기)');
+        return;
+      }
+      if(hour===startHour || row.changed || row.mark==='?'){
         const label=root.WeatherCore.name(row);
-        entries.push(`${time} ${label}${regular?' [정기]':''}`);
+        entries.push(`${time} ${label}${row.regular?' [정기]':''}`);
       }
     });
+    if(day.weather.slice(startHour).every(row=>row.weather==='Unknown'))return '';
     return heading+'\n\n'+entries.join('\n');
   }
   function monthlyShareText(annual, year, month, fromDate) {
@@ -71,9 +62,9 @@
         lines.push(month + '월 ' + day + '일  |  ' + summary.join('  ·  '));
       }
     }
-    if (!hasForecast) return {text:'', message:'예보 없음'};
+    if (!hasForecast) return {text:'', message:'예보 대기 중'};
     if (!lines.length) return {text:'', message:'비·눈·특수 날씨 없음'};
     return {text:[year + '년 ' + month + '월 날씨 요약', ...lines].join('\n')};
   }
-  root.WeatherVisual={normalize,actualChange,shareText,monthlyShareText};
+  root.WeatherVisual={normalize,shareText,monthlyShareText};
 })(typeof window==='undefined'?globalThis:window);

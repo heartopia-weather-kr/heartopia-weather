@@ -5,8 +5,8 @@ const C=globalThis.WeatherCore;
 const source=fs.readFileSync('assets/weather-app.js','utf8');
 const html=fs.readFileSync('index.html','utf8');
 const python=fs.readFileSync('weather.py','utf8');
-const data=JSON.parse(fs.readFileSync('weather.json','utf8'));
-// The live weather.json may already contain eight days; start with seven for this schema test.
+const data={...C.annualWindow(require('../annual-weather.json'),'2026-11-08'),updated:'2026-11-08 00:00'};
+// Use the annual source to construct a seven-day test fixture.
 const extended=structuredClone(data);
 extended.days=extended.days.slice(0,7);
 const last=extended.days.at(-1);
