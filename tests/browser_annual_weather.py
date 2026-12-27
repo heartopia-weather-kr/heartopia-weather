@@ -117,6 +117,41 @@ def run(browser, url, options):
         expect(page.locator("#periods")).to_contain_text("밤")
         expect(page.locator(".mark-changed")).to_have_count(day["changes"])
         page.locator("#forecast-close").click()
+        page.locator("#special-open").click()
+        expect(page.locator("#special-dialog")).to_be_visible()
+        expect(page.locator("#special-list")).to_contain_text("2026.12.31")
+        page.locator("#special-copy").click()
+        expect(page.locator("#special-feedback")).to_have_text("검색 결과 복사 완료")
+        lines = page.evaluate("navigator.clipboard.readText()").splitlines()
+        assert lines[0] == "2026.12.31 (목) 유성우 18:00~24:00"
+        assert lines[1] == "2027.01.01 (금) 유성우 00:00~06:00 · 달 무지개 12:00~18:00"
+        assert len(lines) == page.locator(".special-day").count()
+        page.locator(".special-day-copy").nth(1).click()
+        expect(page.locator("#special-feedback")).to_have_text("해당 날짜 복사 완료")
+        assert page.evaluate("navigator.clipboard.readText()") == lines[1]
+        page.locator("#special-filters").get_by_text("유성우", exact=True).click()
+        page.locator("#special-copy").click()
+        expect(page.locator("#special-feedback")).to_have_text("검색 결과 복사 완료")
+        filtered = page.evaluate("navigator.clipboard.readText()").splitlines()
+        assert 1 < len(filtered) < len(lines)
+        assert all("유성우" in row and "무지개" not in row for row in filtered)
+        page.locator("#special-close").click()
+        page.locator("#calendar-copy").click()
+        expect(page.locator("#calendar-copy-text")).to_contain_text("복사 완료")
+    viewport = page.viewport_size
+    page.set_viewport_size({"width":320,"height":640})
+    for selector in ["#calendar-year", "#calendar-year", "#special-open"]:
+        page.locator(selector).click()
+        assert page.evaluate("""() => {
+          const box = s => document.querySelector(s).getBoundingClientRect();
+          return document.documentElement.scrollWidth <= innerWidth &&
+            box('#special-open').right <= box('#calendar-prev').left &&
+            box('#calendar-next').right <= box('#calendar-copy').left &&
+            box('#calendar-copy').right <= innerWidth;
+        }""")
+    assert page.locator("#special-dialog").evaluate("d => d.scrollWidth <= d.clientWidth")
+    page.locator("#special-close").click()
+    page.set_viewport_size(viewport)
     page.locator("#calculator-toggle").click()
     page.locator("#calculator-start").select_option("17")
     page.locator("#calculator-end").select_option("18")
@@ -128,6 +163,10 @@ def run(browser, url, options):
     clock.set_system_time(missing)
     page.evaluate("window.dispatchEvent(new Event('pageshow'))")
     expect_date(page,missing.date().isoformat())
+    page.locator("#special-open").click()
+    expect(page.locator("#special-copy")).to_be_disabled()
+    expect(page.locator("#special-summary")).to_have_text("예보 대기 중")
+    page.locator("#special-close").click()
     expect(page.locator("#today-changes")).to_have_text("?")
     expect(page.locator("#clock-center strong").first).to_have_text("?")
     page.locator("#weather-copy").click()

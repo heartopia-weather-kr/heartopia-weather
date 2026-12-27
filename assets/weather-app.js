@@ -75,7 +75,7 @@
       const field=document.createElement('textarea');
       field.value=content;field.readOnly=true;field.setAttribute('aria-hidden','true');
       field.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';
-      document.body.append(field);field.focus();field.select();
+      (document.querySelector('dialog[open]') || document.body).append(field);field.focus();field.select();
       let copied=false;
       try{copied=document.execCommand('copy');}finally{field.remove();}
       if(!copied)throw new Error('클립보드 복사 실패');
@@ -252,6 +252,10 @@
   }
   const calendar=window.WeatherCalendar.create({core:C,icon,writeClipboard:writeWeatherClipboard,summaryText:window.WeatherVisual.monthlyShareText});
   let annualForecast;
+  setupModal('special-dialog','special-close');
+  const specialSearch=window.SpecialWeather.create({
+    core:C,icon,el,openModal,writeClipboard:writeWeatherClipboard,getAnnual:()=>annualForecast
+  });
   let forecastText;
   let lastGameDate;
   function renderForecastWindow(gameDate,data=C.annualWindow(annualForecast,gameDate)){
@@ -266,6 +270,7 @@
     populateCalculator();renderToday();renderWeek();renderSelected();renderClock();renderBasisDate();
     $('calculator-result').replaceChildren();
     calendar.update(annualForecast,gameDate);
+    specialSearch.refresh();
   }
   async function loadWeather(){
     if(state.loading)return;state.loading=true;
@@ -343,6 +348,7 @@
     if(!state.data){updateTodayDate();return;}
     if(date!==lastGameDate){renderForecastWindow(date);return;}
     syncClockPeriod();
+    specialSearch.refresh();
     renderToday();
     renderClock();
   }

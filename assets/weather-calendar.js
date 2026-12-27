@@ -100,7 +100,7 @@
       const unit = {days:'달', months:'해', years:'12년'}[mode];
       prev.setAttribute('aria-label', '이전 ' + unit);
       next.setAttribute('aria-label', '다음 ' + unit);
-      copy.hidden = mode !== 'days';
+      copy.disabled = mode !== 'days' || !annual;
       if (mode === 'days') renderDays();
       else renderChoices();
     }
@@ -125,7 +125,7 @@
       } catch {
         copyLabel.textContent = '복사 실패';
       }
-      copyTimer = setTimeout(() => { copyLabel.textContent = '복사'; }, 2000);
+      copyTimer = setTimeout(() => { copyLabel.textContent = ''; }, 2000);
     });
 
     yearButton.addEventListener('click', () => {
@@ -146,6 +146,7 @@
         if (annual === data && today === date) return;
         const showingToday = year + '-' + pad(month) === today.slice(0, 7);
         annual = data;
+        copy.disabled = mode !== 'days';
         today = date;
         if (showingToday && mode === 'days') [year, month] = today.split('-').map(Number);
         if (mode === 'days') renderDays();
