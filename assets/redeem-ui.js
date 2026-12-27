@@ -5,6 +5,25 @@
   const dateOrNull = value => typeof value === 'string' && value.trim() ? value : null;
   const validDate = value => value == null || (typeof value === 'string' &&
     (!value.trim() || Number.isFinite(Date.parse(value))));
+  const registered = item => Date.parse(item.registeredAt || item.postedAt);
+  const expiry = item => item.expiresAt ? Date.parse(item.expiresAt) : NaN;
+  const isExpired = (item, now) => Number.isFinite(expiry(item)) && expiry(item) <= now;
+  function isNewCode(item, now) {
+    const age = now - registered(item);
+    return age >= 0 && age < 24 * 3600000 && !isExpired(item, now);
+  }
+  function byExpiry(a, b) {
+    const until = item => Number.isFinite(expiry(item)) ? expiry(item) : -Infinity;
+    return until(b) - until(a) || (registered(b) || 0) - (registered(a) || 0)
+      || normalized(a.code).localeCompare(normalized(b.code));
+  }
+  function activeOrder(now) {
+    return (a, b) => {
+      const fresh = isNewCode(a, now);
+      return Number(isNewCode(b, now)) - Number(fresh)
+        || (fresh && registered(b) - registered(a)) || byExpiry(a, b);
+    };
+  }
   function mergeCodes(automatic, manual) {
     const byCode = new Map();
     for (const item of automatic) {
@@ -14,8 +33,10 @@
     for (const item of manual) {
       const key = normalized(item.code);
       const fallback = automaticByCode.get(key);
+      const first = [item, fallback].filter(Boolean).map(registered).filter(Number.isFinite);
+      const original = first.length ? {registeredAt:new Date(Math.min(...first)).toISOString()} : {};
       byCode.set(key, {
-        ...item, code:item.code.trim(), type:item.type === 'normal' ? 'normal' : 'special',
+        ...item, ...original, code:item.code.trim(), type:item.type === 'normal' ? 'normal' : 'special',
         expiresAt:dateOrNull(item.expiresAt) ?? dateOrNull(fallback?.expiresAt),
         postedAt:dateOrNull(item.postedAt) ?? dateOrNull(fallback?.postedAt)
       });
@@ -23,7 +44,7 @@
     return [...byCode.values()];
   }
   if (typeof document === 'undefined' && typeof module !== 'undefined') {
-    module.exports = {mergeCodes};
+    module.exports = {mergeCodes, isNewCode, activeOrder, byExpiry};
     return;
   }
   const button = document.getElementById('redeem-open');
@@ -39,12 +60,11 @@
   const storageKey = 'heartopia-redeem-seen-v1';
   const usedStorageKey = 'heartopia-redeem-used-v1';
   let used;
-  let codes = [], seen = new Set(), newOnOpen = new Set(), loaded = false;
+  let codes = [], seen = new Set(), loaded = false;
   const copiedUntil = new Map();
   let automaticCache = [], manualCache = [];
-  let lastExpiredSignature = '';
-  const expiry = item => item.expiresAt ? Date.parse(item.expiresAt) : NaN;
-  const isExpired = (item, now) => Number.isFinite(expiry(item)) && expiry(item) <= now;
+  let lastSignature = '';
+  const signatureAt = now => codes.map(item => isExpired(item, now) ? 'x' : isNewCode(item, now) ? 'n' : '-').join('');
   const isUnseen = item => !seen.has(normalized(item.code));
   const timeText = (item, now) => {
     const until = expiry(item) - now;
@@ -72,7 +92,7 @@
   const available = now => codes.filter(x => !isExpired(x, now));
   const confirmedAvailable = now => available(now).filter(x => !isUsed(x) && Number.isFinite(expiry(x)));
   const updateDot = () => {
-    dot.hidden = !loaded || !confirmedAvailable(Date.now()).some(isUnseen);
+    dot.hidden = !loaded || !confirmedAvailable(Date.now()).some(item=>isUnseen(item) && isNewCode(item,Date.now()));
     button.setAttribute('aria-label', dot.hidden ? '리딤코드 열기' : '새 리딤코드 있음, 리딤코드 열기');
   };
   const node = (tag, cls, value) => {
@@ -83,10 +103,10 @@
   };
   const render = () => {
     const now = Date.now();
-    const active = available(now).filter(item => !isUsed(item)).sort((a,b) => Number(newOnOpen.has(normalized(b.code))) - Number(newOnOpen.has(normalized(a.code))) || (Date.parse(b.postedAt) || 0) - (Date.parse(a.postedAt) || 0));
-    const completed = available(now).filter(isUsed).sort((a,b) => (Date.parse(b.postedAt) || 0) - (Date.parse(a.postedAt) || 0));
-    const old = codes.filter(x => isExpired(x, now)).sort((a,b) => (Date.parse(b.postedAt) || 0) - (Date.parse(a.postedAt) || 0));
-    lastExpiredSignature = codes.filter(x => isExpired(x,now)).map(x => normalized(x.code)).join('|');
+    const active = available(now).filter(item => !isUsed(item)).sort(activeOrder(now));
+    const completed = available(now).filter(isUsed).sort(byExpiry);
+    const old = codes.filter(x => isExpired(x, now)).sort(byExpiry);
+    lastSignature = signatureAt(now);
     list.replaceChildren(); usedList.replaceChildren(); expired.replaceChildren();
     const build = (item, target, isNew) => {
       const card = node('article','redeem-code');
@@ -132,7 +152,7 @@
       }
       target.append(card);
     };
-    active.forEach(item => build(item,list,newOnOpen.has(normalized(item.code))));
+    active.forEach(item => build(item,list,isNewCode(item,now)));
     completed.forEach(item => build(item,usedList,false));
     old.forEach(item => build(item,expired,false));
     if (!active.length) list.append(node('p','redeem-empty','현재 표시할 사용 가능 코드가 없어요.'));
@@ -151,7 +171,7 @@
       /^[a-zA-Z0-9_-]{5,40}$/.test(item.code.trim()) &&
       validDate(item.expiresAt) &&
       (item.rewards == null || typeof item.rewards === 'string') &&
-      validDate(item.postedAt));
+      validDate(item.postedAt) && validDate(item.registeredAt));
   };
   const readSource = async path => {
     const response = await fetch(path + '?t=' + Date.now(),{cache:'no-store'});
@@ -190,9 +210,11 @@
     if (loaded) {
       usedList.hidden = true;
       usedToggle.setAttribute('aria-expanded','false');
-      newOnOpen = new Set(available(Date.now()).filter(item => !isUsed(item) && isUnseen(item)).map(x => normalized(x.code)));
       render();
-      newOnOpen.forEach(x => seen.add(x));
+      const now = Date.now();
+      for (const item of available(now)) {
+        if (!isUsed(item) && isNewCode(item,now)) seen.add(normalized(item.code));
+      }
       saveCodes(storageKey,seen); updateDot();
     } else { list.replaceChildren(); usedList.replaceChildren(); expired.replaceChildren(); }
     dialog.showModal();
@@ -203,7 +225,7 @@
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
   });
   dialog.addEventListener('close',() => {
-    newOnOpen.clear(); button.focus({preventScroll:true});
+    button.focus({preventScroll:true});
   });
   for (const [toggle, section] of [[usedToggle, usedList], [expiredToggle, expired]]) {
     toggle.addEventListener('click',() => {
@@ -217,8 +239,7 @@
     updateDot();
     if (!dialog.open) return;
     const now = Date.now();
-    const signature = codes.filter(x => isExpired(x,now)).map(x => normalized(x.code)).join('|');
-    if (signature !== lastExpiredSignature) { render(); return; }
+    if (signatureAt(now) !== lastSignature) { render(); return; }
     dialog.querySelectorAll('.redeem-expiry[data-code]').forEach(label => {
       const item = codes.find(x => normalized(x.code) === label.dataset.code);
       if (item) label.textContent = timeText(item,now);

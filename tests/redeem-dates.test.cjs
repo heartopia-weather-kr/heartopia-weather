@@ -9,7 +9,7 @@ const manual = Object.freeze({code:' BONUS77 ', type:'special', rewards:'manual'
 
 test('merge duplicates once and fill only missing expiry', () => {
   assert.deepEqual(mergeCodes([auto], [manual]), [
-    {...manual, code:'BONUS77', expiresAt:auto.expiresAt}
+    {...manual, registeredAt:new Date(auto.postedAt).toISOString(), code:'BONUS77', expiresAt:auto.expiresAt}
   ]);
 });
 test('keep manual expiry and fill missing post date independently', () => {
@@ -30,4 +30,26 @@ test('blank date inputs behave like missing dates', () => {
   const [item] = mergeCodes([auto], [{...manual, expiresAt:' ', postedAt:''}]);
   assert.equal(item.expiresAt, auto.expiresAt);
   assert.equal(item.postedAt, auto.postedAt);
+});
+
+const {activeOrder, isNewCode, byExpiry} = require('../assets/redeem-ui.js');
+test('NEW for exactly 24 hours, expiry descending after NEW, unknown last', () => {
+  const now=Date.parse('2026-12-27T00:00:00Z');
+  const stamp=age=>new Date(now-age).toISOString();
+  const codes=[
+    {code:'SOON1',expiresAt:'2027-01-01',registeredAt:stamp(86400000)},
+    {code:'LATER',expiresAt:'2027-02-06'},
+    {code:'FRESH',expiresAt:'2026-12-28',registeredAt:stamp(86399999)},
+    {code:'NODATE'},
+    {code:'MIDDLE',expiresAt:'2027-02-01'}
+  ];
+  assert.ok(isNewCode(codes[2],now));
+  assert.ok(!isNewCode(codes[2],now+1));
+  assert.ok(!isNewCode(codes[0],now));
+  assert.ok(!isNewCode({postedAt:stamp(-100)},now));
+  assert.ok(!isNewCode({postedAt:stamp(10),expiresAt:stamp(1)},now));
+  const order=cmp=>codes.slice().sort(cmp).map(item=>item.code);
+  assert.deepEqual(order(activeOrder(now)),['FRESH','LATER','MIDDLE','SOON1','NODATE']);
+  assert.deepEqual(order(activeOrder(now+1)),['LATER','MIDDLE','SOON1','FRESH','NODATE']);
+  assert.deepEqual(order(byExpiry),order(activeOrder(now+1)));
 });

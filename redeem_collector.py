@@ -188,7 +188,11 @@ def main():
         item = parse(message)
         if item:
             key = item["code"].lower()
-            by_code[key] = merge_items(by_code[key], item) if key in by_code else item
+            if key in by_code:
+                by_code[key] = merge_items(by_code[key], item)
+            else:
+                item["registeredAt"] = datetime.now(timezone.utc).isoformat()
+                by_code[key] = item
             found += 1
     codes = sorted(by_code.values(), key=lambda x: x.get("postedAt") or "", reverse=True)
     data = {"codes": codes}

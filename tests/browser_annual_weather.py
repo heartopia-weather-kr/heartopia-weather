@@ -38,7 +38,7 @@ def run(browser, url, options):
     clock = page.clock
     clock.install(time=datetime.fromisoformat("2026-11-25T23:59:00+09:00"))
     page.route("**/manual-redeem-codes.json*", lambda route: route.fulfill(json={"codes":[
-        {"code":" SAMPLE77 ", "rewards":"골드 ×50,000, 비료 ×2", "expiresAt":None, "type":"special"},
+        {"code":" SAMPLE77 ", "registeredAt":"2026-11-24T15:00:00Z", "rewards":"골드 ×50,000, 비료 ×2", "expiresAt":None, "type":"special"},
         {"code":"UNKNOWN77", "expiresAt":None}]}))
     page.route("**/redeem-codes.json*", lambda route: route.fulfill(json={"codes":[
         {"code":"sample77","expiresAt":"2027-02-01T12:00:00Z"}]}))
@@ -54,6 +54,10 @@ def run(browser, url, options):
     page.locator("#redeem-open").click()
     expect(page.locator("#redeem-dialog")).to_be_visible()
     expect(page.locator("#redeem-active-count")).to_have_text("2")
+    expect(page.locator("#redeem-active .redeem-new")).to_have_count(1)
+    page.locator("#redeem-close").click()
+    page.locator("#redeem-open").click()
+    expect(page.locator("#redeem-active .redeem-new")).to_have_count(1)
     expect(page.locator("#redeem-active")).to_contain_text("골드 ×50,000 · 비료 ×2")
     expect(page.locator("#redeem-active")).to_contain_text("2027.")
     expect(page.locator("#redeem-active")).to_contain_text("만료일 미확인")
@@ -66,6 +70,9 @@ def run(browser, url, options):
     page.locator("#forecast-close").click()
     clock.run_for(60_100)
     expect_date(page, "2026-11-26")
+    page.locator("#redeem-open").click()
+    expect(page.locator("#redeem-active .redeem-new")).to_have_count(0)
+    page.locator("#redeem-close").click()
     expect(page.locator("#clock-am")).to_have_attribute("aria-pressed", "true")
     page.locator("#calculator-toggle").click()
     page.locator("#calculator-run").click()
@@ -103,6 +110,7 @@ def run(browser, url, options):
         expect(page.locator('.change-ring[data-hour="18"]')).to_have_count(1)
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.locator("#today-title button").click()
+        page.locator("#view-full").click()
         day = release["days"]["2026-12-30"]
         for label in [str(day["changes"])+"회", str(day["changeRate"])+"%", day["status"].split(" ",1)[1]]:
             expect(page.locator("#day-summary")).to_contain_text(label)
