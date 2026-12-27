@@ -242,7 +242,12 @@
   function setupModal(id,closeId){
     const dialog=$(id);
     $(closeId).addEventListener('click',()=>dialog.close());
-    dialog.addEventListener('click',event=>{const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();});
+    dialog.addEventListener('click',event=>{
+      // A filter can resize the dialog before its click bubbles up.
+      if(event.target!==dialog)return;
+      const box=dialog.getBoundingClientRect();
+      if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();
+    });
     dialog.addEventListener('close',()=>{const opener=modalOpeners.get(id);if(opener?.isConnected)opener.focus({preventScroll:true});modalOpeners.delete(id);});
   }
   function populateCalculator(){

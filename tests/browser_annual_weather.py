@@ -138,6 +138,8 @@ def run(browser, url, options):
         assert all("유성우" in row and "무지개" not in row for row in filtered)
         expect(page.locator("#special-filters button")).to_have_text(["전체","무지개","유성우","오로라"])
         page.locator("#special-filters").get_by_text("무지개", exact=True).click()
+        expect(page.locator("#special-dialog")).to_be_visible()
+        expect(page.locator("#special-list")).to_contain_text("달 무지개")
         page.locator("#special-copy").click()
         expect(page.locator("#special-feedback")).to_have_text("검색 결과 복사 완료")
         rainbows = page.evaluate("navigator.clipboard.readText()").splitlines()
