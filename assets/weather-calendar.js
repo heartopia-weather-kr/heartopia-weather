@@ -45,9 +45,7 @@
         const rows = annual?.days[date]?.weather;
         const names = periods.map((label, index) => {
           const block = rows?.slice(index * 6, index * 6 + 6);
-          const representative = block?.find(core.special)
-            || block?.find(row => /rain|snow|shower/i.test(row.weather))
-            || block?.[0];
+          const representative = core.representative(block);
           const known = representative && representative.weather !== 'Unknown';
           const name = known ? core.name(representative) : '?';
           const slot = node('span', 'calendar-slot');

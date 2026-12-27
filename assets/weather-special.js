@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  const types = ['전체', '무지개', '달 무지개', '유성우', '오로라'];
+  const types = ['전체', '무지개', '유성우', '오로라'];
   const time = hour => String(hour).padStart(2, '0') + ':00';
   const span = range => time(range.start) + '~' + time(range.end);
   const dateTitle = date => date.replaceAll('-', '.') + ' (' + '일월화수목금토'[new Date(date).getUTCDay()] + ')';
@@ -15,8 +15,8 @@
       for (let hour = date === now.date ? now.hour : 0; hour < rows.length; hour++) {
         const row = rows[hour];
         if (row.weather === 'Unknown' || !core.special(row)) continue;
+        if (filter !== '전체' && core.specialCategory(row) !== filter) continue;
         const label = core.name(row);
-        if (filter !== '전체' && label !== filter) continue;
         const previous = ranges[ranges.length - 1];
         if (previous && previous.label === label && previous.end === hour) previous.end++;
         else ranges.push({label, start:hour, end:hour + 1, row});

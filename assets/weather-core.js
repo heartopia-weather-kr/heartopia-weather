@@ -22,7 +22,21 @@
     if (/^aurora(?:\s+[123])?$/i.test(weather)) return '오로라';
     return entry(weather)?.[1] || row.name || row.weather;
   }
-  function special(row) { return Boolean(row.special || /^(rainbow(?:\s+\d+)?|moon rainbow|meteor shower(?:\s+\d+)?|aurora(?:\s+\d+)?)$/i.test(row.weather.trim())); }
+  // Search and representative icons share a category. Hourly names and changes stay distinct.
+  function isRainbow(row) {
+    const kind = entry(row.weather)?.[0];
+    return kind === 'Rainbow' || kind === 'Moon Rainbow';
+  }
+  function specialCategory(row) {
+    return isRainbow(row) ? '무지개' : name(row);
+  }
+  function representative(rows, fallbackIndex = 0) {
+    if (!rows) return undefined;
+    return rows.find(isRainbow) || rows.find(special)
+      || rows.find(row => /rain|snow|shower/i.test(row.weather))
+      || rows[fallbackIndex] || rows[0];
+  }
+  function special(row) { return Boolean(row.special || isRainbow(row) || /^(meteor shower(?:\s+\d+)?|aurora(?:\s+\d+)?)$/i.test(row.weather.trim())); }
   function kst(now = new Date()) {
     const date = new Date(now.getTime() + 9 * 3600000), hour = date.getUTCHours();
     const gameDate = date;
@@ -95,5 +109,5 @@
     const changes=rows.slice(1).filter(row=>row.changed).length;
     return {rows,changes,rate:(changes/(b-a)*100).toFixed(1)};
   }
-  root.WeatherCore={catalog,entry,name,special,kst,validate,validateAnnual,annualWindow,calculate};
+  root.WeatherCore={catalog,entry,name,special,specialCategory,representative,kst,validate,validateAnnual,annualWindow,calculate};
 })(typeof window==='undefined'?globalThis:window);

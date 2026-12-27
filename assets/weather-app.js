@@ -110,7 +110,7 @@
     state.data.days.forEach((day,index)=>{
       if(day.startDate<=C.kst().gameDate||shown>=7)return;
       shown++;
-      const representative=day.weather.find(C.special)||day.weather.find(row=>/rain|snow|shower/i.test(row.weather))||day.weather[6]||day.weather[0];
+      const representative=C.representative(day.weather,6);
       const button=el('button','day-card'+(day.weather.some(C.special)?' special':'')+(day.startDate===C.kst().gameDate?' selected':''));button.type='button';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','forecast-dialog');button.setAttribute('aria-label',dateLabel(day.startDate)+' 상세 예보 보기');
       const dateHeading=el('strong','day-date');
       const desktopDate=el('span','day-date-desktop',dateLabel(day.startDate));
@@ -120,7 +120,7 @@
       mobileDate.append(el('span','',month+'/'+date),el('span','',weekday));
       dateHeading.append(desktopDate,mobileDate);
       button.append(dateHeading,icon(representative),el('strong','day-weather',C.name(representative)));
-      button.title='특수 날씨 우선 · 없으면 당일 강수 우선 · 없으면 06시 예보';button.addEventListener('click',()=>{selectDay(index);openModal('forecast-dialog',button);});$('week-days').append(button);
+      button.title='무지개·달 무지개 → 기타 특수 날씨 → 강수 → 06시 예보';button.addEventListener('click',()=>{selectDay(index);openModal('forecast-dialog',button);});$('week-days').append(button);
     });
   }
   function visibleForecastIndices(){
