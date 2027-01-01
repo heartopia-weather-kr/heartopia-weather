@@ -51,7 +51,7 @@
   }
   function renderBasisDate(){
     if(!state.data)return;
-    $('status').textContent=`데이터 확인일: ${state.data.checkedDate.replaceAll('-','.')}`;
+    $('status').textContent=`데이터 확인일: ${state.data.checkedDate.replaceAll('-','.')}` + (state.data.days.some(day=>day.provisional) ? ' · 예정 날씨 포함' : '');
   }
   function renderToday(){
     updateTodayDate();

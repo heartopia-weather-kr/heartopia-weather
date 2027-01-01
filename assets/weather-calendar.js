@@ -61,6 +61,9 @@
         grid.append(dayCell);
       }
       view.replaceChildren(grid);
+      if (Object.entries(annual?.days ?? {}).some(([date, forecast]) => date.startsWith(datePrefix) && forecast.provisional)) {
+        view.append(node('p', 'calendar-provisional', '예정 날씨는 게임 업데이트에 따라 변경될 수 있습니다.'));
+      }
     }
 
     function renderChoices() {

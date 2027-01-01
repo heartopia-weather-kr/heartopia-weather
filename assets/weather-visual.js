@@ -11,7 +11,7 @@
     const date=new Date(day.startDate+'T12:00:00+09:00');
     if(Number.isNaN(date.getTime()))throw new Error('예보 날짜가 올바르지 않습니다.');
     const weekday=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',weekday:'short'}).format(date);
-    const heading=`📅 ${date.getUTCMonth()+1}월 ${date.getUTCDate()}일 (${weekday}) 두근두근타운 날씨`;
+    const heading=`📅 ${date.getUTCMonth()+1}월 ${date.getUTCDate()}일 (${weekday}) 두근두근타운 날씨${day.provisional ? ' (예정)' : ''}`;
     const entries=[];
     day.weather.forEach((row,index)=>{
       const hour=index, time=String(hour).padStart(2,'0')+':00';
@@ -35,15 +35,20 @@
     const periods = ['새벽', '오전', '오후', '밤'];
     const lines = [];
     let hasForecast = false;
+    let hasProvisional = false;
+    let hasNonProvisional = false;
     const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
     for (let day = 1; day <= count; day++) {
       const date = prefix + String(day).padStart(2, '0');
       if (fromDate && date < fromDate) continue;
       const periodsByLabel = new Map();
-      const rows = annual?.days[date]?.weather ?? [];
+      const forecast = annual?.days[date];
+      const rows = forecast?.weather ?? [];
       for (const [hour, row] of rows.entries()) {
         if (row.weather === 'Unknown') continue;
         hasForecast = true;
+        if (forecast.provisional) hasProvisional = true;
+        else hasNonProvisional = true;
         const kind = normalize(row.weather);
         let label;
         if (/^(sunshower|(?:light |moderate |heavy |moon )?rain)$/.test(kind)) {
@@ -64,7 +69,8 @@
     }
     if (!hasForecast) return {text:'', message:'예보 대기 중'};
     if (!lines.length) return {text:'', message:'비·눈·특수 날씨 없음'};
-    return {text:[year + '년 ' + month + '월 날씨 요약', ...lines].join('\n')};
+    const suffix = hasProvisional ? (hasNonProvisional ? ' (예정 날씨 포함)' : ' (예정 날씨)') : '';
+    return {text:[year + '년 ' + month + '월 날씨 요약' + suffix, ...lines].join('\n')};
   }
   root.WeatherVisual={normalize,shareText,monthlyShareText};
 })(typeof window==='undefined'?globalThis:window);

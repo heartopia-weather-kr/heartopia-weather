@@ -68,6 +68,8 @@
   margin: 9px 0;
 }
 
+.calendar-provisional { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 8px 2px 0; text-align: center; }
+
 .calendar-weekday {
   color: var(--muted);
   text-align: center;

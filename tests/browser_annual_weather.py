@@ -127,6 +127,8 @@ def run(browser, url, options):
         assert lines[0] == "2026.12.31 (목) 유성우 18:00~24:00"
         assert lines[1] == "2027.01.01 (금) 유성우 00:00~06:00 · 달 무지개 12:00~18:00"
         assert len(lines) == page.locator(".special-day").count()
+        assert any("[예정]" in line for line in lines)
+        assert all("[예정]" in line for line in lines if line[:10] >= "2027.02.01")
         page.locator(".special-day-copy").nth(1).click()
         expect(page.locator("#special-feedback")).to_have_text("해당 날짜 복사 완료")
         assert page.evaluate("navigator.clipboard.readText()") == lines[1]
@@ -150,6 +152,31 @@ def run(browser, url, options):
         page.locator("#special-close").click()
         page.locator("#calendar-copy").click()
         expect(page.locator("#calendar-copy-text")).to_contain_text("복사 완료")
+    # The newly registered months are provisional, with four known slots per day.
+    clock.set_system_time(datetime.fromisoformat("2027-01-01T12:00:00+09:00"))
+    page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+    expect(page.locator("#calendar-month")).to_have_text("1월")
+    expect(page.locator(".calendar-provisional")).to_have_count(0)
+    page.locator("#calendar-next").click()
+    expect(page.locator("#calendar-month")).to_have_text("2월")
+    expect(page.locator(".calendar-provisional")).to_be_visible()
+    expect(page.locator(".calendar-day")).to_have_count(28)
+    expect(page.locator(".calendar-slot")).to_have_count(112)
+    expect(page.locator(".calendar-unknown")).to_have_count(0)
+    page.locator("#calendar-copy").click()
+    assert "예정 날씨" in page.evaluate("navigator.clipboard.readText()").splitlines()[0]
+    page.locator("#calendar-month").click()
+    page.get_by_role("button", name="12월", exact=True).click()
+    expect(page.locator(".calendar-day")).to_have_count(31)
+    expect(page.locator(".calendar-unknown")).to_have_count(0)
+    expect(page.locator(".calendar-provisional")).to_be_visible()
+    page.locator("#calendar-next").click()
+    expect(page.locator("#calendar-year")).to_have_text("2028년")
+    expect(page.locator(".calendar-provisional")).to_have_count(0)
+    expect(page.locator(".calendar-unknown")).to_have_count(124)
+    page.locator("#calendar-prev").click()
+    page.locator("#calendar-month").click()
+    page.locator(".calendar-choices").get_by_role("button", name="1월", exact=True).click()
     viewport = page.viewport_size
     page.set_viewport_size({"width":320,"height":640})
     for selector in ["#calendar-year", "#calendar-year", "#special-open"]:

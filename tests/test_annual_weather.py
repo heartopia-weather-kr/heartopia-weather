@@ -29,4 +29,11 @@ class AnnualWeatherTests(unittest.TestCase):
         self.assertEqual(total, 8760)
         self.assertEqual(sum(key.startswith("2026-") for key in release["days"]), 365)
         self.assertEqual(release, annual.annual_data(release["basisDate"], annual.forecast_days(), release["checkedDate"]))
+        source_2027 = weather.load_year(2027)
+        self.assertEqual(len(source_2027), 365)
+        for key, identifiers in source_2027.items():
+            current = release["days"][key]
+            self.assertEqual([row["id"] for row in current["weather"]], identifiers, key)
+            self.assertEqual(current.get("provisional", False), key >= "2027-02-01", key)
+            self.assertTrue(all(row["weather"] != "Unknown" for row in current["weather"]), key)
         print(f"2026: {total} hourly rows, {len(missing)} missing/unmapped; {missing}")

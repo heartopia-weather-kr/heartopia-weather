@@ -17,11 +17,19 @@ def forecast_days():
         for path in sorted((weather.ROOT / "data").glob("weather-*.json"))
         if re.fullmatch(r"weather-[0-9]{4}", path.stem)
     }
+    provisional = {
+        f"{year:04d}-{row['month']:02d}-{row['day']:02d}"
+        for year in tables
+        for row in json.loads((weather.ROOT / "data" / f"weather-{year}.json").read_text(encoding="utf-8"))
+        if row.get("provisional") is True
+    }
     days = {}
     for table in tables.values():
         for key in sorted(table):
             forecast = weather.build_day(date.fromisoformat(key), tables, include_ids=True)
             del forecast["periods"]
+            if key in provisional:
+                forecast["provisional"] = True
             days[key] = forecast
     return days
 

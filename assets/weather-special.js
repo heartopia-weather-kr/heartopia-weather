@@ -21,13 +21,13 @@
         if (previous && previous.label === label && previous.end === hour) previous.end++;
         else ranges.push({label, start:hour, end:hour + 1, row});
       }
-      if (ranges.length) results.push({date, ranges});
+      if (ranges.length) results.push({date, ranges, ...(annual.days[date].provisional ? {provisional:true} : {})});
     }
     return results;
   }
 
   function shareText(days) {
-    return days.map(day => dateTitle(day.date) + ' ' +
+    return days.map(day => dateTitle(day.date) + (day.provisional ? ' [예정]' : '') + ' ' +
       day.ranges.map(range => range.label + ' ' + span(range)).join(' · ')).join('\n');
   }
 
@@ -57,7 +57,7 @@
 
     function card(day) {
       const item = el('section', 'special-day');
-      const title = el('h3', '', dateTitle(day.date));
+      const title = el('h3', '', dateTitle(day.date) + (day.provisional ? ' · 예정' : ''));
       const button = el('button', 'special-day-copy');
       button.type = 'button';
       button.setAttribute('aria-label', title.textContent + ' 특수 날씨 복사');
