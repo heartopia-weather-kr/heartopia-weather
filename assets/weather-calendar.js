@@ -150,7 +150,7 @@
         copy.disabled = mode !== 'days';
         today = date;
         if (showingToday && mode === 'days') [year, month] = today.split('-').map(Number);
-        if (mode === 'days') renderDays();
+        if (mode === 'days') render();
       }
     };
   }
