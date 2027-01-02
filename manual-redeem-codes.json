@@ -53,6 +53,15 @@
       "postedAt": null,
       "type": "special",
       "registeredAt": "2026-12-29T09:13:00Z"
+    },
+    {
+      "code": "BIGDEALS",
+      "rewards": "달빛 크리스탈 ×20",
+      "expiresAt": "2027-01-31T15:59:00Z",
+      "source": "https://x.com/myheartopia/status/2136386476787093901",
+      "postedAt": "2026-12-25T09:00:00Z",
+      "type": "special",
+      "registeredAt": "2027-01-02T05:45:01Z"
     }
   ]
 }
